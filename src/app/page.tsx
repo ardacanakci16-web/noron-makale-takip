@@ -1,69 +1,241 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/components/AuthProvider";
+import { Card, Spinner, StatusBadge, useNow } from "@/components/ui";
+import { AUTHOR_ACTION_STATUSES, STATUS_INFO, fmtDate, remaining } from "@/lib/constants";
+import { sb } from "@/lib/supabase";
+import type { Article, ArticleAuthor, Assignment, Status } from "@/lib/types";
+
+type Row = Article & { article_authors: ArticleAuthor[] };
+
+export default function Dashboard() {
+  const { user, has, isEditor } = useAuth();
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [myAssignments, setMyAssignments] = useState<Assignment[]>([]);
+  const [filter, setFilter] = useState<Status | "all" | "active">("active");
+  const now = useNow();
+
+  const load = useCallback(async () => {
+    if (!user) return;
+    await sb().rpc("check_deadlines");
+    const [{ data: a }, { data: ra }] = await Promise.all([
+      sb().from("articles").select("*, article_authors(*)").order("updated_at", { ascending: false }),
+      sb().from("reviewer_assignments").select("*").eq("reviewer_id", user.id),
+    ]);
+    setRows((a as Row[]) ?? []);
+    setMyAssignments(ra ?? []);
+  }, [user]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const mine = useMemo(
+    () => (rows ?? []).filter((r) => r.owner_id === user?.id || r.article_authors.some((x) => x.user_id === user?.id)),
+    [rows, user],
+  );
+
+  const reviewing = useMemo(() => {
+    const ids = new Map(myAssignments.map((x) => [x.article_id, x]));
+    return (rows ?? []).filter((r) => ids.has(r.id)).map((r) => ({ ...r, my: ids.get(r.id)! }));
+  }, [rows, myAssignments]);
+
+  const editorTodo = useMemo(() => {
+    const st: Status[] = [];
+    if (has("primary_editor")) st.push("editor1_review", "submit_expired", "submit_declared", "journal_revision_done", "submitted");
+    if (has("secondary_editor")) st.push("editor2_review");
+    if (has("primary_editor") || has("secondary_editor")) st.push("reviewer_assignment", "journal_rejected");
+    return (rows ?? []).filter((r) => st.includes(r.status) && !mine.includes(r));
+  }, [rows, has, mine]);
+
+  const all = useMemo(() => {
+    const list = rows ?? [];
+    if (filter === "all") return list;
+    if (filter === "active") return list.filter((r) => !["accepted", "archived"].includes(r.status));
+    return list.filter((r) => r.status === filter);
+  }, [rows, filter]);
+
+  if (!rows) return <Spinner />;
+
+  const myTodo = mine.filter((r) => AUTHOR_ACTION_STATUSES.includes(r.status)).length;
+  const reviewTodo = reviewing.filter((r) => r.status === "under_review" && !r.my.decision).length;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-900">Ana Sayfa</h1>
+          <p className="mt-1 text-sm text-slate-500">Makalelerinizi ve size bekleyen işlemleri buradan takip edin.</p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+        <Link
+          href="/articles/new"
+          className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
+        >
+          + Yeni makale ekle
+        </Link>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Stat label="Makalelerim" value={mine.length} />
+        <Stat label="İşlem bekleyen makalem" value={myTodo} highlight={myTodo > 0} />
+        {has("reviewer") ? (
+          <Stat label="Bekleyen hakem değerlendirmem" value={reviewTodo} highlight={reviewTodo > 0} />
+        ) : isEditor ? (
+          <Stat label="Editör işlemi bekleyen" value={editorTodo.length} highlight={editorTodo.length > 0} />
+        ) : (
+          <Stat label="Kabul edilen makalem" value={mine.filter((r) => r.status === "accepted").length} />
+        )}
+      </div>
+
+      <Card title="Makalelerim">
+        {mine.length === 0 ? (
+          <Empty text="Henüz makaleniz yok." cta />
+        ) : (
+          <ArticleTable rows={mine} now={now} highlightAuthor />
+        )}
+      </Card>
+
+      {has("reviewer") && (
+        <Card title="Hakem olarak atandığım makaleler">
+          {reviewing.length === 0 ? (
+            <Empty text="Size atanmış makale yok." />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {reviewing.map((r) => {
+                const rem = r.status === "under_review" ? remaining(r.review_deadline, now) : null;
+                return (
+                  <li key={r.id}>
+                    <Link href={`/articles/${r.id}`} className="flex flex-wrap items-center gap-3 py-3 hover:bg-slate-50">
+                      <span className="flex-1 font-medium text-slate-800">{r.title}</span>
+                      {r.status === "under_review" ? (
+                        r.my.decision ? (
+                          <span className="text-xs text-slate-500">
+                            Kararınız: {r.my.decision === "approve" ? "Onay" : "Revizyon"}
+                          </span>
+                        ) : (
+                          <span className={`text-xs font-medium ${rem?.urgent ? "text-rose-600" : "text-violet-700"}`}>
+                            Değerlendirme bekliyor · {rem?.text}
+                          </span>
+                        )
+                      ) : (
+                        <StatusBadge status={r.status} />
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {isEditor && (
+        <>
+          {editorTodo.length > 0 && (
+            <Card title="Editör işlemi bekleyenler">
+              <ArticleTable rows={editorTodo} now={now} />
+            </Card>
+          )}
+          <Card
+            title="Tüm makaleler"
+            actions={
+              <select
+                value={filter}
+                onChange={(e) => setFilter(e.target.value as typeof filter)}
+                className="rounded-lg border border-slate-300 px-2 py-1 text-sm"
+              >
+                <option value="active">Aktif olanlar</option>
+                <option value="all">Tümü</option>
+                {(Object.keys(STATUS_INFO) as Status[]).map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_INFO[s].label}
+                  </option>
+                ))}
+              </select>
+            }
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+            {all.length === 0 ? <Empty text="Bu filtrede makale yok." /> : <ArticleTable rows={all} now={now} />}
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, highlight }: { label: string; value: number; highlight?: boolean }) {
+  return (
+    <div className={`rounded-xl border bg-white p-5 shadow-sm ${highlight ? "border-indigo-200" : "border-slate-200"}`}>
+      <div className="text-sm text-slate-500">{label}</div>
+      <div className={`mt-1 text-3xl font-semibold ${highlight ? "text-indigo-600" : "text-slate-900"}`}>{value}</div>
+    </div>
+  );
+}
+
+function Empty({ text, cta }: { text: string; cta?: boolean }) {
+  return (
+    <div className="py-8 text-center text-sm text-slate-500">
+      {text}{" "}
+      {cta && (
+        <Link href="/articles/new" className="font-medium text-indigo-600 hover:underline">
+          İlk makalenizi ekleyin.
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function deadlineFor(r: Article) {
+  if (r.status === "under_review") return r.review_deadline;
+  if (r.status === "submit_window") return r.submit_deadline;
+  if (r.status === "journal_revision") return r.journal_deadline;
+  return null;
+}
+
+function ArticleTable({ rows, now, highlightAuthor }: { rows: Row[]; now: number; highlightAuthor?: boolean }) {
+  return (
+    <div className="-mx-5 -my-5 overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <tr>
+            <th className="px-5 py-2.5 font-medium">Başlık</th>
+            <th className="px-5 py-2.5 font-medium">Yazarlar</th>
+            <th className="px-5 py-2.5 font-medium">Durum</th>
+            <th className="px-5 py-2.5 font-medium">Süre</th>
+            <th className="px-5 py-2.5 font-medium">Güncelleme</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.map((r) => {
+            const rem = remaining(deadlineFor(r), now);
+            const needsMe = highlightAuthor && AUTHOR_ACTION_STATUSES.includes(r.status);
+            return (
+              <tr key={r.id} className="hover:bg-slate-50">
+                <td className="max-w-xs px-5 py-3">
+                  <Link href={`/articles/${r.id}`} className="font-medium text-slate-900 hover:text-indigo-600">
+                    {r.title}
+                  </Link>
+                  {needsMe && <div className="mt-0.5 text-xs font-medium text-amber-700">İşleminizi bekliyor</div>}
+                </td>
+                <td className="px-5 py-3 text-slate-600">
+                  {[...r.article_authors]
+                    .sort((a, b) => a.position - b.position)
+                    .map((a) => a.name)
+                    .join(", ")}
+                </td>
+                <td className="px-5 py-3">
+                  <StatusBadge status={r.status} />
+                </td>
+                <td className={`whitespace-nowrap px-5 py-3 text-xs ${rem?.overdue || rem?.urgent ? "font-medium text-rose-600" : "text-slate-600"}`}>
+                  {rem?.text ?? "-"}
+                </td>
+                <td className="whitespace-nowrap px-5 py-3 text-xs text-slate-500">{fmtDate(r.updated_at)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
