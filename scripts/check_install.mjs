@@ -12,10 +12,12 @@ const fail = (m) => {
 console.log("Nöron — kurulum kontrolü\n");
 
 const major = Number(process.versions.node.split(".")[0]);
-major >= 20 ? pass(`Node.js ${process.versions.node}`) : fail(`Node.js ${process.versions.node} (20 veya üstü gerekli)`);
+if (major >= 20) pass(`Node.js ${process.versions.node}`);
+else fail(`Node.js ${process.versions.node} (20 veya üstü gerekli)`);
 
 for (const dep of ["next", "react", "@supabase/supabase-js", "@supabase/ssr"]) {
-  fs.existsSync(`node_modules/${dep}/package.json`) ? pass(`${dep} kurulu`) : fail(`${dep} eksik — npm install çalıştırın`);
+  if (fs.existsSync(`node_modules/${dep}/package.json`)) pass(`${dep} kurulu`);
+  else fail(`${dep} eksik — npm install çalıştırın`);
 }
 
 const env = {};

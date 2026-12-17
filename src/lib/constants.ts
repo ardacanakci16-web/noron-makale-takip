@@ -89,3 +89,7 @@ export function remaining(iso: string | null | undefined, now: number) {
   const text = d > 0 ? `${d} gün ${h} saat kaldı` : h > 0 ? `${h} saat ${m} dk kaldı` : `${m} dk kaldı`;
   return { text, overdue: false, urgent: ms < 86400000 * 2 };
 }
+
+export function isEduTr(email: string) {
+  return /^[^\s@]+@[^\s@]+\.edu\.tr$/i.test(email.trim());
+}

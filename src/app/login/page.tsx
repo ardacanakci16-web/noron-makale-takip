@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { Alert, Button, Field, inputCls } from "@/components/ui";
 import { errMsg, sb } from "@/lib/supabase";
+import { isEduTr } from "@/lib/constants";
 
 export default function LoginPage() {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -22,8 +23,16 @@ export default function LoginPage() {
       if (mode === "login") {
         const { error } = await sb().auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
+      } else if (mode === "forgot") {
+        const { error } = await sb().auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+          redirectTo: `${window.location.origin}/profile?reset=1`,
+        });
+        if (error) throw error;
+        setInfo("Şifre sıfırlama bağlantısı e-posta adresinize gönderildi. Bağlantıya tıklayıp yeni şifrenizi belirleyin.");
+        setMode("login");
       } else {
         if (fullName.trim().length < 3) throw new Error("Ad soyad giriniz.");
+        if (!isEduTr(email)) throw new Error("Yalnızca edu.tr uzantılı e-posta adresleriyle kayıt olunabilir.");
         if (password.length < 8) throw new Error("Şifre en az 8 karakter olmalıdır.");
         const { data, error } = await sb().auth.signUp({
           email: email.trim(),
@@ -45,7 +54,11 @@ export default function LoginPage() {
             ? "E-posta adresiniz henüz doğrulanmadı. Gelen kutunuzu kontrol edin."
             : m.includes("already registered")
               ? "Bu e-posta ile zaten kayıt olunmuş."
-              : m,
+              : m.includes("Database error")
+                ? "Kayıt tamamlanamadı. Yalnızca edu.tr uzantılı e-posta adresleri kabul edilir."
+                : m.toLowerCase().includes("rate limit")
+                  ? "Çok fazla deneme yapıldı. Lütfen birkaç dakika sonra tekrar deneyin."
+                  : m,
       );
     } finally {
       setBusy(false);
@@ -79,9 +92,15 @@ export default function LoginPage() {
 
       <div className="flex items-center justify-center bg-slate-50 p-6">
         <div className="w-full max-w-sm">
-          <h2 className="text-2xl font-semibold text-slate-900">{mode === "login" ? "Giriş yap" : "Kayıt ol"}</h2>
+          <h2 className="text-2xl font-semibold text-slate-900">
+            {mode === "login" ? "Giriş yap" : mode === "register" ? "Kayıt ol" : "Şifremi unuttum"}
+          </h2>
           <p className="mt-1 text-sm text-slate-500">
-            {mode === "login" ? "Hesabınızla devam edin." : "Kayıt olan herkes Araştırmacı rolüyle başlar."}
+            {mode === "login"
+              ? "Hesabınızla devam edin."
+              : mode === "register"
+                ? "Yalnızca edu.tr uzantılı e-postalarla kayıt olunabilir. Kayıttan sonra e-postanızı doğrulamanız gerekir."
+                : "E-posta adresinize şifre sıfırlama bağlantısı gönderilir."}
           </p>
 
           <form onSubmit={submit} className="mt-8 space-y-4">
@@ -90,16 +109,31 @@ export default function LoginPage() {
                 <input className={inputCls} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
               </Field>
             )}
-            <Field label="E-posta">
+            <Field label="E-posta" hint={mode === "register" ? "ör. ad.soyad@ogr.universite.edu.tr" : undefined}>
               <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} required />
             </Field>
-            <Field label="Şifre">
-              <input type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} required />
-            </Field>
+            {mode !== "forgot" && (
+              <Field label="Şifre">
+                <input type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} required />
+              </Field>
+            )}
+            {mode === "login" && (
+              <button
+                type="button"
+                className="text-sm font-medium text-indigo-600 hover:underline"
+                onClick={() => {
+                  setMode("forgot");
+                  setError("");
+                  setInfo("");
+                }}
+              >
+                Şifremi unuttum
+              </button>
+            )}
             {error && <Alert>{error}</Alert>}
             {info && <Alert kind="success">{info}</Alert>}
             <Button type="submit" busy={busy} className="w-full">
-              {mode === "login" ? "Giriş yap" : "Kayıt ol"}
+              {mode === "login" ? "Giriş yap" : mode === "register" ? "Kayıt ol" : "Sıfırlama bağlantısı gönder"}
             </Button>
           </form>
 
@@ -120,3 +154,4 @@ export default function LoginPage() {
     </div>
   );
 }
+

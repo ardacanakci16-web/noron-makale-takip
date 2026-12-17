@@ -1,15 +1,28 @@
 # Nöron Makale Takip Arayüzü — Kurulum
 
+## 0. Mevcut kurulumu güncelleme
+Veritabanı daha önce kurulduysa yalnızca sırasıyla güncellemeleri çalıştır:
+`supabase/002_yazar_ve_eposta.sql`, `supabase/003_revizyonlar.sql`.
+
 ## 1. Veritabanını kur (bir kez)
 1. Supabase panelinde **SQL Editor → New query** aç.
 2. `supabase/schema.sql` dosyasının tamamını yapıştır ve **Run**'a bas.
    Tablolar, güvenlik kuralları (RLS), dosya deposu (`articles` bucket) ve iş akışı fonksiyonları oluşur.
 
-## 2. Supabase Auth ayarları
-- **Authentication → Sign In / Providers → Email:** **Confirm email** kapalı olsun
-  (kayıt olan kişi e-posta doğrulaması beklemeden hemen giriş yapar).
-- **Authentication → URL Configuration → Site URL:** `http://localhost:3000`
-  (Vercel'e yayınlayınca oradaki adresi yaz.)
+## 2. E-posta (Gmail SMTP) ve Supabase Auth ayarları
+Kayıt doğrulaması, şifre sıfırlama ve bildirim e-postaları `noron.makale.takip@gmail.com` üzerinden gider.
+
+1. Gmail hesabında **2 Adımlı Doğrulama**yı aç, ardından https://myaccount.google.com/apppasswords
+   adresinden bir **uygulama şifresi** oluştur (16 haneli).
+2. Supabase → **Authentication → Emails → SMTP Settings**: Enable custom SMTP
+   - Sender email: `noron.makale.takip@gmail.com` · Sender name: `Nöron Makale Takip`
+   - Host: `smtp.gmail.com` · Port: `465` · Username: `noron.makale.takip@gmail.com` · Password: uygulama şifresi
+3. Supabase → **Authentication → Sign In / Providers → User Signups → Confirm email**: **açık**.
+4. Supabase → **Authentication → URL Configuration**:
+   - Site URL: `https://noron-makale-takip.vercel.app`
+   - Redirect URLs: `https://noron-makale-takip.vercel.app/**`
+5. Vercel → proje → **Settings → Environment Variables** → `SMTP_PASS` = uygulama şifresi (Production),
+   ardından yeniden yayınla. (`SMTP_USER` ve `SITE_URL` tanımlı.)
 
 ## 3. Uygulamayı çalıştır
 ```powershell

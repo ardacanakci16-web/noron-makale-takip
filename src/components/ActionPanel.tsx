@@ -1,11 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
+import { AuthorsEditor, slotsFromAuthors, slotsToRows, usePeople, type AuthorSlot } from "./AuthorsEditor";
 import { Alert, Button, Card, Field, FileInput, inputCls } from "./ui";
 import { CHECKLIST, STATUS_INFO, fmtDate, remaining } from "@/lib/constants";
-import { errMsg, sb, uploadArticleFile } from "@/lib/supabase";
-import type { ArticleData, Profile } from "@/lib/types";
+import { errMsg, removeArticleFolder, sb, uploadArticleFile } from "@/lib/supabase";
+import type { ArticleData, Profile, Status } from "@/lib/types";
+
+const AUTHOR_EDITABLE: Status[] = ["draft", "editor1_review", "editor_revision", "reviewer_revision", "rework", "journal_revision"];
 
 type Props = { data: ArticleData; isAuthor: boolean; reload: () => Promise<void>; now: number };
 
@@ -45,9 +49,11 @@ export function ActionPanel(props: Props) {
 
   const blocks: React.ReactNode[] = [];
 
+  if (props.isAuthor && AUTHOR_EDITABLE.includes(s)) blocks.push(<EditArticle key="edit" {...props} />);
   if (props.isAuthor) blocks.push(<AuthorActions key="author" {...props} />);
   if (myAssignment && s === "under_review") blocks.push(<ReviewerActions key="rev" {...props} />);
   if (isEd) blocks.push(<EditorActions key="ed" {...props} />);
+  if (has("primary_editor")) blocks.push(<DeleteArticle key="del" {...props} />);
 
   return (
     <div className="space-y-4">
@@ -624,5 +630,128 @@ function ShareWithAuthor({ data, reload }: Props) {
         </div>
       </div>
     </Card>
+  );
+}
+
+/* ------------------------------- DÜZENLEME ------------------------------- */
+
+function EditArticle({ data, reload }: Props) {
+  const { user } = useAuth();
+  const { article, authors } = data;
+  const people = usePeople();
+  const { busy, error, ok, run } = useRunner(reload);
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState(article.title);
+  const [abstract, setAbstract] = useState(article.abstract);
+  const [slots, setSlots] = useState<AuthorSlot[]>(() => slotsFromAuthors(authors));
+  const [pdf, setPdf] = useState<File | null>(null);
+
+  function start() {
+    setTitle(article.title);
+    setAbstract(article.abstract);
+    setSlots(slotsFromAuthors(authors));
+    setPdf(null);
+    setOpen(true);
+  }
+
+  if (!open)
+    return (
+      <div className="space-y-2">
+        {ok && <Alert kind="success">{ok}</Alert>}
+        <Button variant="secondary" className="w-full" onClick={start}>
+          Makaleyi düzenle (başlık, abstract, yazarlar, PDF)
+        </Button>
+      </div>
+    );
+
+  return (
+    <Card title="Makaleyi düzenle">
+      <div className="space-y-4">
+        {article.status === "editor1_review" && (
+          <Alert kind="info">Birincil Editör onaylayana kadar düzenleyebilirsiniz. Değişiklik editöre bildirilir.</Alert>
+        )}
+        <Field label="Başlık">
+          <input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+        <Field label="Abstract">
+          <textarea className={`${inputCls} min-h-32`} value={abstract} onChange={(e) => setAbstract(e.target.value)} />
+        </Field>
+        <div>
+          <div className="mb-2 text-sm font-medium text-slate-700">Yazarlar</div>
+          <AuthorsEditor slots={slots} setSlots={setSlots} people={people} meId={user?.id} />
+        </div>
+        <Field label="Yeni PDF (isteğe bağlı)">
+          <FileInput file={pdf} onChange={setPdf} accept="application/pdf,.pdf" />
+        </Field>
+        {error && <Alert>{error}</Alert>}
+        <div className="flex gap-3">
+          <Button
+            className="flex-1"
+            busy={busy === "save"}
+            onClick={() =>
+              run(
+                "save",
+                async () => {
+                  const rows = slotsToRows(slots, people);
+                  if (typeof rows === "string") throw new Error(rows);
+                  if (pdf && !pdf.name.toLowerCase().endsWith(".pdf")) throw new Error("Makale dosyası PDF olmalıdır.");
+                  if (pdf) await uploadArticleFile(article.id, "manuscript", pdf);
+                  await rpc("update_article", {
+                    p_article: article.id,
+                    p_title: title,
+                    p_abstract: abstract,
+                    p_authors: rows,
+                    p_pdf_changed: !!pdf,
+                  });
+                  setOpen(false);
+                },
+                "Makale güncellendi.",
+              )
+            }
+          >
+            Kaydet
+          </Button>
+          <Button variant="ghost" onClick={() => setOpen(false)}>
+            Vazgeç
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/* --------------------------------- SİLME --------------------------------- */
+
+function DeleteArticle({ data }: Props) {
+  const router = useRouter();
+  const { article } = data;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function del() {
+    if (!confirm(`"${article.title}" makalesi, tüm dosyaları ve süreç geçmişiyle birlikte KALICI olarak silinecek. Bu işlem geri alınamaz. Devam edilsin mi?`))
+      return;
+    if (prompt('Onaylamak için "SİL" yazın:')?.trim().toLocaleUpperCase("tr") !== "SİL") return;
+    setBusy(true);
+    setError("");
+    try {
+      await rpc("delete_article", { p_article: article.id });
+      // Kayıt silindikten sonra dosyaları temizle (editör yetkisi makaleden bağımsız)
+      await removeArticleFolder(article.id).catch(() => {});
+      window.dispatchEvent(new Event("noron:refresh"));
+      router.replace("/");
+    } catch (e) {
+      setError(errMsg(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {error && <Alert>{error}</Alert>}
+      <Button variant="danger" className="w-full" busy={busy} onClick={del}>
+        Makaleyi kalıcı olarak sil
+      </Button>
+    </div>
   );
 }

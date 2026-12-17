@@ -37,12 +37,12 @@ Yazarın yüklediği makale önce Birincil, sonra İkincil Editör onayından ge
 ### 2. Hakem karar kuralı
 ![Hakem kuralı](docs/review-rule.png)
 
-Üç hakemin tamamı onaylarsa submit izni hemen açılır. Süre dolduğunda **2 onay**, üçüncü hakem dönüş yapmamışsa ve revizyon talebi yoksa yeterli sayılır. Herhangi bir revizyon talebi makaleyi tüm notlarla yazara döndürür ve düzeltmeden sonra aynı hakemlerle yeni bir tur başlar. Yeterli onay yoksa editörler bilgilendirilir ve süreyi uzatabilir. Süre kontrolleri, uygulama açıldıkça çalışan `check_deadlines()` fonksiyonuyla yapılır.
+Üç hakemin tamamı onaylarsa submit izni hemen açılır. Süre dolduğunda **2 onay**, üçüncü hakem dönüş yapmamışsa ve revizyon talebi yoksa yeterli sayılır. Herhangi bir revizyon talebi makaleyi tüm notlarla yazara döndürür ve düzeltmeden sonra aynı hakemlerle yeni bir tur başlar. Yeterli onay yoksa editörler bilgilendirilir ve süreyi uzatabilir. Süre kontrolleri, uygulama açıldıkça çalışan `check_deadlines()` fonksiyonuyla yapılır. Site içi her bildirim ayrıca e-posta olarak gönderilir (`pg_net` → `/api/notify` → Gmail SMTP).
 
 ### 3. Rol–yetki matrisi
 ![Roller](docs/roles.png)
 
-Kayıt olan herkes **Araştırmacı** rolüyle başlar. Editör ve hakem rolleri kurulumda e-posta listesiyle tanımlanır (`supabase/roles.local.sql`) ve kişi kayıt olduğunda otomatik verilir. Admin paneli sonradan değişiklik için yedek olarak durur. Bir kişi birden fazla role sahip olabilir ama kendi makalesinde editör onayı veremez ve hakem olamaz. Hakemler birbirinin kararını görmez.
+Yalnızca **edu.tr** uzantılı e-postalarla kayıt olunur ve kayıt e-posta ile doğrulanır. Kayıt olan herkes **Araştırmacı** rolüyle başlar. Editör ve hakem rolleri kurulumda e-posta listesiyle tanımlanır (`supabase/roles.local.sql`) ve kişi kayıt olduğunda otomatik verilir. Admin paneli sonradan değişiklik için yedek olarak durur. Bir kişi birden fazla role sahip olabilir ama kendi makalesinde editör onayı veremez ve hakem olamaz. Hakemler birbirinin kararını görmez.
 
 ## Kurulum ve çalıştırma
 
@@ -89,9 +89,11 @@ noron-makale-takip/
 │   │   ├── articles/new/       # yeni makale formu
 │   │   ├── articles/[id]/      # makale detayı
 │   │   ├── admin/page.tsx      # rol yönetimi
+│   │   ├── api/notify/route.ts # bildirim e-postası (Gmail SMTP)
 │   │   └── profile/page.tsx    # ad ve e-posta değişikliği
 │   ├── components/
 │   │   ├── ActionPanel.tsx     # rol ve duruma göre işlemler
+│   │   ├── AuthorsEditor.tsx   # yazar ekle/çıkar/sırala
 │   │   ├── AppShell.tsx        # üst menü, bildirimler, oturum koruması
 │   │   ├── AuthProvider.tsx
 │   │   └── ui.tsx
@@ -99,6 +101,7 @@ noron-makale-takip/
 ├── supabase/
 │   ├── schema.sql              # tam şema
 │   ├── 002_yazar_ve_eposta.sql # mevcut kurulumlar için güncelleme
+│   ├── 003_revizyonlar.sql     # edu.tr, düzenleme, silme, e-posta bildirimleri
 │   └── roles.example.sql       # başlangıç rolleri şablonu
 ├── KURULUM.md
 ├── LICENSE
