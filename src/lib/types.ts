@@ -32,6 +32,10 @@ export type Article = {
   review_deadline: string | null;
   submit_deadline: string | null;
   journal_name: string | null;
+  journal_publisher: string | null;
+  journal_quartile: string | null;
+  journal_indexes: string | null;
+  journal_url: string | null;
   journal_deadline: string | null;
   created_at: string;
   updated_at: string;
@@ -81,4 +85,25 @@ export type ArticleData = {
   events: ArticleEvent[];
   assignments: Assignment[];
   people: Map<string, Profile>;
+};
+
+export type Researcher = {
+  id: string;
+  full_name: string;
+  orcid: string | null;
+  email: string | null;
+  institution: string | null;
+};
+
+export type Publication = {
+  id: string;
+  article_id: string | null;
+  title: string;
+  sent_date: string | null;
+  journal: string | null;
+  author_name: string | null;
+  status: string;
+  note: string | null;
+  quartile: string | null;
+  indexes: string | null;
 };

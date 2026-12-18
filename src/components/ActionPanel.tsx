@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { AuthorsEditor, slotsFromAuthors, slotsToRows, usePeople, type AuthorSlot } from "./AuthorsEditor";
 import { Alert, Button, Card, Field, FileInput, inputCls } from "./ui";
+import { JournalFields, journalError, journalFromArticle, journalRpcArgs, type Journal } from "./JournalFields";
+import { UploadChecklist, checkedKeys, checklistDone, type Checks } from "./UploadChecklist";
 import { CHECKLIST, STATUS_INFO, fmtDate, remaining } from "@/lib/constants";
 import { errMsg, removeArticleFolder, sb, uploadArticleFile } from "@/lib/supabase";
 import type { ArticleData, Profile, Status } from "@/lib/types";
@@ -100,6 +102,7 @@ function AuthorActions({ data, reload }: Props) {
   const [note, setNote] = useState("");
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [journal, setJournal] = useState(article.journal_name ?? "");
+  const [upChecks, setUpChecks] = useState<Checks>({});
 
   const hasManuscript = files.some((f) => f.kind === "manuscript");
 
@@ -134,10 +137,15 @@ function AuthorActions({ data, reload }: Props) {
               <textarea className={`${inputCls} min-h-24`} value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
           )}
+          <div>
+            <div className="mb-2 text-sm font-medium text-slate-700">Gönderim öncesi kontrol listesi</div>
+            <UploadChecklist checks={upChecks} setChecks={setUpChecks} />
+          </div>
           {error && <Alert>{error}</Alert>}
           {ok && <Alert kind="success">{ok}</Alert>}
           <Button
             className="w-full"
+            disabled={!checklistDone(upChecks)}
             busy={busy === "submit"}
             onClick={() =>
               run(
@@ -147,7 +155,8 @@ function AuthorActions({ data, reload }: Props) {
                   if (pdf && !pdf.name.toLowerCase().endsWith(".pdf")) throw new Error("Makale dosyası PDF olmalıdır.");
                   if (pdf) await uploadArticleFile(article.id, "manuscript", pdf);
                   if (resp) await uploadArticleFile(article.id, "response", resp);
-                  await rpc("author_submit", { p_article: article.id, p_note: note || null });
+                  await rpc("author_submit", { p_article: article.id, p_note: note || null, p_checklist: checkedKeys(upChecks) });
+                  setUpChecks({});
                   setPdf(null);
                   setResp(null);
                   setNote("");
@@ -645,8 +654,10 @@ function EditArticle({ data, reload }: Props) {
   const [abstract, setAbstract] = useState(article.abstract);
   const [slots, setSlots] = useState<AuthorSlot[]>(() => slotsFromAuthors(authors));
   const [pdf, setPdf] = useState<File | null>(null);
+  const [journal, setJournal] = useState<Journal>(() => journalFromArticle(article));
 
   function start() {
+    setJournal(journalFromArticle(article));
     setTitle(article.title);
     setAbstract(article.abstract);
     setSlots(slotsFromAuthors(authors));
@@ -659,7 +670,7 @@ function EditArticle({ data, reload }: Props) {
       <div className="space-y-2">
         {ok && <Alert kind="success">{ok}</Alert>}
         <Button variant="secondary" className="w-full" onClick={start}>
-          Makaleyi düzenle (başlık, abstract, yazarlar, PDF)
+          Makaleyi düzenle (başlık, abstract, yazarlar, dergi, PDF)
         </Button>
       </div>
     );
@@ -680,6 +691,10 @@ function EditArticle({ data, reload }: Props) {
           <div className="mb-2 text-sm font-medium text-slate-700">Yazarlar</div>
           <AuthorsEditor slots={slots} setSlots={setSlots} people={people} meId={user?.id} />
         </div>
+        <div>
+          <div className="mb-2 text-sm font-medium text-slate-700">Hedef dergi</div>
+          <JournalFields value={journal} onChange={setJournal} />
+        </div>
         <Field label="Yeni PDF (isteğe bağlı)">
           <FileInput file={pdf} onChange={setPdf} accept="application/pdf,.pdf" />
         </Field>
@@ -694,6 +709,8 @@ function EditArticle({ data, reload }: Props) {
                 async () => {
                   const rows = slotsToRows(slots, people);
                   if (typeof rows === "string") throw new Error(rows);
+                  const jErr = journalError(journal);
+                  if (jErr) throw new Error(jErr);
                   if (pdf && !pdf.name.toLowerCase().endsWith(".pdf")) throw new Error("Makale dosyası PDF olmalıdır.");
                   if (pdf) await uploadArticleFile(article.id, "manuscript", pdf);
                   await rpc("update_article", {
@@ -703,6 +720,7 @@ function EditArticle({ data, reload }: Props) {
                     p_authors: rows,
                     p_pdf_changed: !!pdf,
                   });
+                  await rpc("set_article_journal", journalRpcArgs(article.id, journal));
                   setOpen(false);
                 },
                 "Makale güncellendi.",

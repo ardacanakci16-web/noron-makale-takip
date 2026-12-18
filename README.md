@@ -32,7 +32,7 @@ Merkezdeki makaleler; iki aşamalı editör onayı, üç iç hakem değerlendirm
 ### 1. Makale yaşam döngüsü
 ![Yaşam döngüsü](docs/workflow.png)
 
-Yazarın yüklediği makale önce Birincil, sonra İkincil Editör onayından geçer. İki aşamada da revizyon istenirse makale notlarla yazara döner ve düzeltmeden sonra süreç Birincil Editörden yeniden başlar. Onaylanan makaleye editör 3 iç hakem ve bir değerlendirme süresi atar. Hakem onayından sonra yazara **24 saatlik submit izni** açılır. Yazar 5 maddelik kontrol listesini onaylayarak gönderim bildirimini yapar ve tüm editörlere bildirim gider. Global **Submitlenmiştir** ve **Kabul Edilmiştir** durumlarını yalnızca Birincil Editör değiştirebilir. Dergiden revize gelirse editörler dosyaları ve son tarihi yazara iletir. Red gelirse makale yeni bir dergi için düzenlenir ya da arşivlenir.
+Yazar makaleyi hedef dergi bilgileriyle (ad, yayıncı, Q değeri, indeksler, link) yükler ve her gönderimde 13 maddelik gönderim öncesi kontrol listesini işaretler. Yüklenen makale önce Birincil, sonra İkincil Editör onayından geçer. İki aşamada da revizyon istenirse makale notlarla yazara döner ve düzeltmeden sonra süreç Birincil Editörden yeniden başlar. Onaylanan makaleye editör 3 iç hakem ve bir değerlendirme süresi atar. Hakem onayından sonra yazara **24 saatlik submit izni** açılır. Yazar 5 maddelik kontrol listesini onaylayarak gönderim bildirimini yapar ve tüm editörlere bildirim gider. Global **Submitlenmiştir** ve **Kabul Edilmiştir** durumlarını yalnızca Birincil Editör değiştirebilir. Dergiden revize gelirse editörler dosyaları ve son tarihi yazara iletir. Red gelirse makale yeni bir dergi için düzenlenir ya da arşivlenir. Submitlenen makaleler **Makale Listesi**'ne otomatik eklenir ve dergi süreci ilerledikçe durumları güncellenir. Merkezdeki kişilerin ORCID, e-posta ve kurum bilgileri **Yazar Bilgileri** sayfasında tutulur; iki listeyi de yalnızca editörler değiştirebilir.
 
 ### 2. Hakem karar kuralı
 ![Hakem kuralı](docs/review-rule.png)
@@ -58,6 +58,7 @@ Supabase panelinde **SQL Editor**'de sırayla çalıştırın:
 ```text
 supabase/schema.sql               # tablolar, RLS, storage, iş akışı fonksiyonları
 supabase/roles.local.sql          # roles.example.sql'in gerçek e-postalarla kopyası
+supabase/data.local.sql           # data.example.sql biçiminde yazar bilgileri ve eski makale listesi
 ```
 
 ```bash
@@ -89,11 +90,17 @@ noron-makale-takip/
 │   │   ├── articles/new/       # yeni makale formu
 │   │   ├── articles/[id]/      # makale detayı
 │   │   ├── admin/page.tsx      # rol yönetimi
+│   │   ├── makale-listesi/     # dergiye giden makaleler
+│   │   ├── yazarlar/           # Yazar Bilgileri (ORCID, e-posta, kurum)
+│   │   ├── dosya/              # dosyayı yeni sekmede açar
 │   │   ├── api/notify/route.ts # bildirim e-postası (Gmail SMTP)
-│   │   └── profile/page.tsx    # ad ve e-posta değişikliği
+│   │   └── profile/page.tsx    # ad, e-posta ve şifre değişikliği
 │   ├── components/
 │   │   ├── ActionPanel.tsx     # rol ve duruma göre işlemler
 │   │   ├── AuthorsEditor.tsx   # yazar ekle/çıkar/sırala
+│   │   ├── JournalFields.tsx   # hedef dergi bilgileri
+│   │   ├── RecordManager.tsx   # editörlerin düzenlediği tablolar
+│   │   ├── UploadChecklist.tsx # gönderim öncesi kontrol listesi
 │   │   ├── AppShell.tsx        # üst menü, bildirimler, oturum koruması
 │   │   ├── AuthProvider.tsx
 │   │   └── ui.tsx
@@ -102,7 +109,9 @@ noron-makale-takip/
 │   ├── schema.sql              # tam şema
 │   ├── 002_yazar_ve_eposta.sql # mevcut kurulumlar için güncelleme
 │   ├── 003_revizyonlar.sql     # edu.tr, düzenleme, silme, e-posta bildirimleri
-│   └── roles.example.sql       # başlangıç rolleri şablonu
+│   ├── 004_liste_ve_kontrol.sql # kontrol listesi, Yazar Bilgileri, Makale Listesi, dergi bilgileri
+│   ├── roles.example.sql       # başlangıç rolleri şablonu
+│   └── data.example.sql        # yazar bilgileri / makale listesi şablonu
 ├── KURULUM.md
 ├── LICENSE
 └── README.md

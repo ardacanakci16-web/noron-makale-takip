@@ -2,7 +2,9 @@
 
 ## 0. Mevcut kurulumu güncelleme
 Veritabanı daha önce kurulduysa yalnızca sırasıyla güncellemeleri çalıştır:
-`supabase/002_yazar_ve_eposta.sql`, `supabase/003_revizyonlar.sql`.
+`supabase/002_yazar_ve_eposta.sql`, `supabase/003_revizyonlar.sql`, `supabase/004_liste_ve_kontrol.sql`.
+Ardından Yazar Bilgileri ve eski Makale Listesi kayıtları için `supabase/data.local.sql` dosyasını çalıştır
+(örnek biçim: `supabase/data.example.sql`). Bu dosyalar tekrar çalıştırıldığında çift kayıt oluşturmaz.
 
 ## 1. Veritabanını kur (bir kez)
 1. Supabase panelinde **SQL Editor → New query** aç.

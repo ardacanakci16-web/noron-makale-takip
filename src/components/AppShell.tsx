@@ -41,6 +41,8 @@ function TopBar() {
   const links = [
     { href: "/", label: "Ana Sayfa" },
     { href: "/articles/new", label: "Yeni Makale" },
+    { href: "/makale-listesi", label: "Makale Listesi" },
+    { href: "/yazarlar", label: "Yazar Bilgileri" },
     { href: "/profile", label: "Profilim" },
     ...(has("admin") ? [{ href: "/admin", label: "Admin Paneli" }] : []),
   ];
@@ -55,12 +57,12 @@ function TopBar() {
             <span className="block text-[11px] font-normal text-slate-500">Makale Takip Arayüzü</span>
           </span>
         </Link>
-        <nav className="flex gap-1">
+        <nav className="flex min-w-0 gap-1 overflow-x-auto">
           {links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className={`rounded-lg px-3 py-2 text-sm font-medium ${
+              className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${
                 pathname === l.href ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100"
               }`}
             >

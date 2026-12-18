@@ -35,28 +35,6 @@ export async function uploadArticleFile(articleId: string, kind: string, file: F
   if (error) throw error;
 }
 
-/**
- * Dosyayı yeni sekmede açar. Sekme, tıklama anında (senkron) açılır; aksi halde
- * imzalı adres beklenirken tarayıcının açılır pencere engelleyicisine takılır.
- */
-export async function openFile(path: string) {
-  const tab = window.open("", "_blank");
-  if (tab) tab.document.title = "Dosya açılıyor…";
-  try {
-    const { data, error } = await sb().storage.from("articles").createSignedUrl(path, 60 * 10);
-    if (error) throw error;
-    if (tab) {
-      tab.opener = null;
-      tab.location.replace(data.signedUrl);
-    } else {
-      window.location.assign(data.signedUrl);
-    }
-  } catch (e) {
-    tab?.close();
-    throw e;
-  }
-}
-
 /** Storage'daki makale klasörünü tamamen siler (Birincil Editör) */
 export async function removeArticleFolder(articleId: string) {
   const { data, error } = await sb().storage.from("articles").list(articleId, { limit: 1000 });

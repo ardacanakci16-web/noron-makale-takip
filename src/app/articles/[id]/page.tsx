@@ -7,7 +7,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { Alert, Card, Spinner, StatusBadge, useNow } from "@/components/ui";
 import { ActionPanel } from "@/components/ActionPanel";
 import { FILE_KIND_LABELS, fmtDate, remaining } from "@/lib/constants";
-import { errMsg, openFile, sb } from "@/lib/supabase";
+import { errMsg, sb } from "@/lib/supabase";
 import type { ArticleData, Profile } from "@/lib/types";
 
 export default function ArticlePage() {
@@ -15,7 +15,6 @@ export default function ArticlePage() {
   const { user, isEditor } = useAuth();
   const [data, setData] = useState<ArticleData | null>(null);
   const [notFound, setNotFound] = useState(false);
-  const [fileErr, setFileErr] = useState("");
   const now = useNow();
 
   const load = useCallback(async () => {
@@ -96,7 +95,22 @@ export default function ArticlePage() {
           </div>
           <div className="flex flex-col items-end gap-2">
             <StatusBadge status={article.status} />
-            {article.journal_name && <span className="text-xs text-slate-500">Dergi: {article.journal_name}</span>}
+            {article.journal_name && (
+              <span className="text-xs text-slate-500">
+                Dergi:{" "}
+                {article.journal_url ? (
+                  <a href={article.journal_url} target="_blank" rel="noopener" className="text-indigo-700 hover:underline">
+                    {article.journal_name}
+                  </a>
+                ) : (
+                  article.journal_name
+                )}
+                {[article.journal_publisher, article.journal_quartile, article.journal_indexes]
+                  .filter(Boolean)
+                  .map((x) => ` · ${x}`)
+                  .join("")}
+              </span>
+            )}
             {article.round > 1 && <span className="text-xs text-slate-500">Hakem turu: {article.round}</span>}
           </div>
         </div>
@@ -121,7 +135,6 @@ export default function ArticlePage() {
           </Card>
 
           <Card title="Dosyalar">
-            {fileErr && <div className="mb-3"><Alert>{fileErr}</Alert></div>}
             {files.length === 0 ? (
               <p className="text-sm text-slate-500">Henüz dosya yok.</p>
             ) : (
@@ -134,12 +147,14 @@ export default function ArticlePage() {
                         {f.file_name.split(".").pop()?.slice(0, 4)}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <button
-                          onClick={() => openFile(f.path).catch((e) => setFileErr(errMsg(e)))}
+                        <a
+                          href={`/dosya?path=${encodeURIComponent(f.path)}`}
+                          target="_blank"
+                          rel="noopener"
                           className="block truncate text-left text-sm font-medium text-indigo-700 hover:underline"
                         >
                           {f.file_name}
-                        </button>
+                        </a>
                         <div className="text-xs text-slate-500">
                           {FILE_KIND_LABELS[f.kind]}
                           {f.kind === "manuscript" && i === files.findIndex((x) => x.kind === "manuscript") && (

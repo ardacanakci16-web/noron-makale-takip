@@ -60,6 +60,36 @@ export const CHECKLIST = [
   { key: "references", label: "Kaynakça, şekiller ve tablolar kontrol edildi." },
 ] as const;
 
+/** Yazarın makaleyi her gönderişinde (ilk gönderim ve revizyonlar) işaretlemesi gereken maddeler */
+export const UPLOAD_CHECKLIST = [
+  { key: "template", label: "Kullanılan şablon, gönderilmesi hedeflenen derginin güncel şablonu." },
+  { key: "authors_clear", label: "Yazarların bu makalenin yazarları olduğu net." },
+  { key: "author_info", label: "Şablonda yazarlar için istenen bilgiler (kurum e-postası, ORCID, kurum bilgisi) doğru." },
+  { key: "abstract_limit", label: "Abstract'ın kelime sınırı varsa abstract bu sınıra uygun." },
+  { key: "refs_real", label: "Kaynakçadaki atıfların hepsi gerçek kaynaklar." },
+  { key: "refs_cited", label: "Kaynakların hepsine makalede atıf yapılmış." },
+  { key: "items_cited", label: "Makaledeki denklem, görsel, tablo vb. öğelere metinde atıf yapılmış." },
+  { key: "figures_not_ai", label: "Makaledeki görsel, şekil ve grafikler yapay zekadan alınmış gibi durmuyor." },
+  { key: "figure_dpi", label: "Görsellerin dpi değeri şablonda belirtilen şartlara uygun." },
+  { key: "title_ai", label: "Başlıkta yapay zeka (ya da bir yapay zeka yöntemi) geçiyor." },
+  { key: "ref_count", label: "65 atıf sayısı sağlanmış." },
+  { key: "abstract_numbers", label: "Abstract'ta sayısal veri var." },
+  { key: "intro_paragraph", label: "Başlık ve alt başlıklardan sonra doğrudan başka bir alt başlık, görsel ya da tablo gelmiyor; önce bir giriş paragrafı var." },
+] as const;
+
+/** Makale Listesi durumları (eski listedeki biçim) */
+export const PUB_STATUSES: { label: string; tone: Tone }[] = [
+  { label: "Yazım Aşamasında", tone: "gray" },
+  { label: "Yazıldı", tone: "blue" },
+  { label: "Dergiye Gönderildi", tone: "violet" },
+  { label: "Değerlendirmede", tone: "amber" },
+  { label: "Revizyon", tone: "teal" },
+  { label: "Red", tone: "red" },
+  { label: "Kabul", tone: "green" },
+];
+
+export const QUARTILES = ["Q1", "Q2", "Q3", "Q4", "Q1-Q2", "Q2-Q3", "Q3-Q4"];
+
 export const FILE_KIND_LABELS: Record<ArticleFile["kind"], string> = {
   manuscript: "Makale PDF",
   editor_note: "Editör dosyası",
