@@ -71,7 +71,7 @@ export default function Dashboard() {
         </div>
         <Link
           href="/articles/new"
-          className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-700"
+          className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:brightness-90"
         >
           + Yeni makale ekle
         </Link>
@@ -115,7 +115,7 @@ export default function Dashboard() {
                             Kararınız: {r.my.decision === "approve" ? "Onay" : "Revizyon"}
                           </span>
                         ) : (
-                          <span className={`text-xs font-medium ${rem?.urgent ? "text-rose-600" : "text-violet-700"}`}>
+                          <span className={`text-xs font-medium ${rem?.urgent ? "text-rose-700" : "text-violet-700"}`}>
                             Değerlendirme bekliyor · {rem?.text}
                           </span>
                         )
@@ -166,9 +166,9 @@ export default function Dashboard() {
 
 function Stat({ label, value, highlight }: { label: string; value: number; highlight?: boolean }) {
   return (
-    <div className={`rounded-xl border bg-white p-5 shadow-sm ${highlight ? "border-indigo-200" : "border-slate-200"}`}>
+    <div className={`rounded-xl border bg-surface p-5 shadow-sm ${highlight ? "border-indigo-200" : "border-slate-200"}`}>
       <div className="text-sm text-slate-500">{label}</div>
-      <div className={`mt-1 text-3xl font-semibold ${highlight ? "text-indigo-600" : "text-slate-900"}`}>{value}</div>
+      <div className={`mt-1 text-3xl font-semibold ${highlight ? "text-indigo-700" : "text-slate-900"}`}>{value}</div>
     </div>
   );
 }
@@ -178,7 +178,7 @@ function Empty({ text, cta }: { text: string; cta?: boolean }) {
     <div className="py-8 text-center text-sm text-slate-500">
       {text}{" "}
       {cta && (
-        <Link href="/articles/new" className="font-medium text-indigo-600 hover:underline">
+        <Link href="/articles/new" className="font-medium text-indigo-700 hover:underline">
           İlk makalenizi ekleyin.
         </Link>
       )}
@@ -213,7 +213,7 @@ function ArticleTable({ rows, now, highlightAuthor }: { rows: Row[]; now: number
             return (
               <tr key={r.id} className="hover:bg-slate-50">
                 <td className="max-w-xs px-5 py-3">
-                  <Link href={`/articles/${r.id}`} className="font-medium text-slate-900 hover:text-indigo-600">
+                  <Link href={`/articles/${r.id}`} className="font-medium text-slate-900 hover:text-indigo-700">
                     {r.title}
                   </Link>
                   {needsMe && <div className="mt-0.5 text-xs font-medium text-amber-700">İşleminizi bekliyor</div>}
@@ -227,7 +227,7 @@ function ArticleTable({ rows, now, highlightAuthor }: { rows: Row[]; now: number
                 <td className="px-5 py-3">
                   <StatusBadge status={r.status} />
                 </td>
-                <td className={`whitespace-nowrap px-5 py-3 text-xs ${rem?.overdue || rem?.urgent ? "font-medium text-rose-600" : "text-slate-600"}`}>
+                <td className={`whitespace-nowrap px-5 py-3 text-xs ${rem?.overdue || rem?.urgent ? "font-medium text-rose-700" : "text-slate-600"}`}>
                   {rem?.text ?? "-"}
                 </td>
                 <td className="whitespace-nowrap px-5 py-3 text-xs text-slate-500">{fmtDate(r.updated_at)}</td>

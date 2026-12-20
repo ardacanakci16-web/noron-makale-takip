@@ -5,12 +5,13 @@ import { RecordManager, type FieldDef } from "@/components/RecordManager";
 import type { Researcher } from "@/lib/types";
 
 const FIELDS: FieldDef<Researcher>[] = [
-  { key: "full_name", label: "İsim - Soyisim", required: true, cellClass: "whitespace-nowrap font-medium text-slate-900" },
+  { key: "full_name", label: "İsim - Soyisim", required: true, width: "w-[18%]", cellClass: "font-medium text-slate-900" },
   {
     key: "orcid",
     label: "ORCID",
     placeholder: "0000-0000-0000-0000",
-    cellClass: "whitespace-nowrap font-mono text-xs",
+    width: "w-[15%]",
+    cellClass: "font-mono text-xs",
     render: (r) =>
       r.orcid ? (
         <a href={`https://orcid.org/${r.orcid}`} target="_blank" rel="noopener" className="text-indigo-700 hover:underline">
@@ -20,8 +21,8 @@ const FIELDS: FieldDef<Researcher>[] = [
         <span className="text-slate-400">—</span>
       ),
   },
-  { key: "email", label: "E-posta", cellClass: "whitespace-nowrap" },
-  { key: "institution", label: "Kurum", type: "textarea", cellClass: "min-w-80" },
+  { key: "email", label: "E-posta", width: "w-[26%]" },
+  { key: "institution", label: "Kurum", type: "textarea" },
 ];
 
 export default function ResearchersPage() {

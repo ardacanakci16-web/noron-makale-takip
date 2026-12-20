@@ -100,6 +100,7 @@ noron-makale-takip/
 │   │   ├── AuthorsEditor.tsx   # yazar ekle/çıkar/sırala
 │   │   ├── JournalFields.tsx   # hedef dergi bilgileri
 │   │   ├── RecordManager.tsx   # editörlerin düzenlediği tablolar
+│   │   ├── ThemeToggle.tsx     # açık / karanlık mod
 │   │   ├── UploadChecklist.tsx # gönderim öncesi kontrol listesi
 │   │   ├── AppShell.tsx        # üst menü, bildirimler, oturum koruması
 │   │   ├── AuthProvider.tsx

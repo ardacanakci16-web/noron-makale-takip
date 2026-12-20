@@ -11,10 +11,14 @@ export const metadata: Metadata = {
   description: "Yapay Zeka Araştırma Merkezi makale yazım, denetim ve gönderim takibi",
 };
 
+/** Kayıtlı temayı sayfa çizilmeden önce uygular (beyaz parlama olmaz) */
+const themeScript = `try{if(localStorage.getItem("noron-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="tr" className={`${inter.variable} h-full antialiased`}>
+    <html lang="tr" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full bg-slate-50 font-sans text-slate-900">
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <AuthProvider>
           <AppShell>{children}</AppShell>
         </AuthProvider>

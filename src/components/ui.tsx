@@ -17,7 +17,7 @@ export function StatusBadge({ status }: { status: Status }) {
 
 export function Card({ title, children, actions }: { title?: React.ReactNode; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+    <section className="rounded-xl border border-slate-200 bg-surface shadow-sm">
       {title && (
         <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
           <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
@@ -36,10 +36,10 @@ type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function Button({ variant = "primary", busy, className = "", children, disabled, ...rest }: BtnProps) {
   const styles = {
-    primary: "bg-indigo-600 text-white hover:bg-indigo-700",
-    secondary: "bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50",
-    danger: "bg-rose-600 text-white hover:bg-rose-700",
-    success: "bg-emerald-600 text-white hover:bg-emerald-700",
+    primary: "bg-indigo-600 text-white hover:brightness-90",
+    secondary: "bg-surface text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50",
+    danger: "bg-rose-600 text-white hover:brightness-90",
+    success: "bg-emerald-600 text-white hover:brightness-90",
     ghost: "text-slate-600 hover:bg-slate-100",
   }[variant];
   return (
@@ -55,7 +55,7 @@ export function Button({ variant = "primary", busy, className = "", children, di
 }
 
 export const inputCls =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200";
+  "w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm text-slate-900 shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200";
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -87,7 +87,7 @@ export function Spinner() {
 export function FileInput({ onChange, accept, file }: { onChange: (f: File | null) => void; accept?: string; file: File | null }) {
   return (
     <div className="flex items-center gap-3">
-      <label className="cursor-pointer rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
+      <label className="cursor-pointer rounded-lg bg-surface px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
         Dosya seç
         <input
           type="file"

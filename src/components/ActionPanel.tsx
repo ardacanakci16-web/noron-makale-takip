@@ -470,7 +470,7 @@ function PrimaryStatus({ data, reload }: Props) {
 function MultiFile({ files, setFiles }: { files: File[]; setFiles: (f: File[]) => void }) {
   return (
     <div className="space-y-2">
-      <label className="inline-block cursor-pointer rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
+      <label className="inline-block cursor-pointer rounded-lg bg-surface px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
         Dosya ekle
         <input
           type="file"
@@ -487,7 +487,7 @@ function MultiFile({ files, setFiles }: { files: File[]; setFiles: (f: File[]) =
           {files.map((f, i) => (
             <li key={i} className="flex items-center justify-between gap-2">
               <span className="truncate">{f.name}</span>
-              <button className="text-xs text-rose-600" onClick={() => setFiles(files.filter((_, j) => j !== i))}>
+              <button className="text-xs text-rose-700" onClick={() => setFiles(files.filter((_, j) => j !== i))}>
                 kaldır
               </button>
             </li>
@@ -514,7 +514,7 @@ function JournalResponse({ data, reload }: Props) {
             <button
               key={k}
               onClick={() => setKind(k)}
-              className={`rounded-md py-1.5 text-sm font-medium ${kind === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}
+              className={`rounded-md py-1.5 text-sm font-medium ${kind === k ? "bg-surface text-slate-900 shadow-sm" : "text-slate-600"}`}
             >
               {k === "revision" ? "Revize" : "Red"}
             </button>

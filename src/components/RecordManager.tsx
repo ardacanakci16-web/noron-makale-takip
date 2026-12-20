@@ -18,6 +18,8 @@ export type FieldDef<T> = {
   /** tablo hücresinin özel görünümü */
   render?: (row: T) => React.ReactNode;
   cellClass?: string;
+  /** geniş ekrandaki sütun genişliği (ör. "w-[30%]") */
+  width?: string;
 };
 
 type Row = { id: string };
@@ -113,6 +115,27 @@ export function RecordManager<T extends Row>({
 
   const cols = fields.filter((fd) => !fd.formOnly);
 
+  const cell = (c: FieldDef<T>, r: T) =>
+    c.render ? c.render(r) : String(r[c.key] ?? "") || <span className="text-slate-400">—</span>;
+
+  function edit(r: T) {
+    setFormErr("");
+    setEditing(r);
+    // Form listenin üstünde açılır; aşağıdaki bir kayıttan tıklanınca görünür olsun
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  const actions = (r: T) => (
+    <>
+      <button className="text-indigo-700 hover:underline" onClick={() => edit(r)}>
+        Düzenle
+      </button>
+      <button className="text-rose-700 hover:underline" onClick={() => remove(r)}>
+        Sil
+      </button>
+    </>
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -191,16 +214,36 @@ export function RecordManager<T extends Row>({
       {rows === null && !error ? (
         <Spinner />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+        <>
+        {/* Dar ekran: yana kaydırma yerine kartlar */}
+        <ul className="grid items-start gap-3 md:grid-cols-2 xl:hidden">
+          {visible.length === 0 && <li className="py-6 text-center text-sm text-slate-500">Kayıt yok.</li>}
+          {visible.map((r) => (
+            <li key={r.id} className="rounded-xl border border-slate-200 bg-surface p-4 text-sm shadow-sm">
+              <div className="font-medium text-slate-900 [overflow-wrap:anywhere]">{cell(cols[0], r)}</div>
+              <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+                {cols.slice(1).map((c) => (
+                  <div key={c.key} className="contents">
+                    <dt className="text-slate-500">{c.label}</dt>
+                    <dd className="text-slate-700 [overflow-wrap:anywhere]">{cell(c, r)}</dd>
+                  </div>
+                ))}
+              </dl>
+              {canEdit && <div className="mt-3 flex gap-4">{actions(r)}</div>}
+            </li>
+          ))}
+        </ul>
+
+        <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-sm xl:block">
+          <table className="w-full table-fixed divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50">
               <tr>
                 {cols.map((c) => (
-                  <th key={c.key} className="whitespace-nowrap px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <th key={c.key} className={`px-3 py-2.5 text-left align-bottom text-xs font-semibold text-slate-600 ${c.width ?? ""}`}>
                     {c.label}
                   </th>
                 ))}
-                {canEdit && <th className="px-3 py-2.5" />}
+                {canEdit && <th className="w-20 px-3 py-2.5" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -212,18 +255,13 @@ export function RecordManager<T extends Row>({
               {visible.map((r) => (
                 <tr key={r.id} className="align-top hover:bg-slate-50">
                   {cols.map((c) => (
-                    <td key={c.key} className={`px-3 py-2.5 text-slate-700 ${c.cellClass ?? ""}`}>
-                      {c.render ? c.render(r) : String(r[c.key] ?? "") || <span className="text-slate-400">—</span>}
+                    <td key={c.key} className={`px-3 py-2.5 text-slate-700 [overflow-wrap:anywhere] ${c.cellClass ?? ""}`}>
+                      {cell(c, r)}
                     </td>
                   ))}
                   {canEdit && (
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                      <button className="text-indigo-700 hover:underline" onClick={() => { setFormErr(""); setEditing(r); }}>
-                        Düzenle
-                      </button>
-                      <button className="ml-3 text-rose-700 hover:underline" onClick={() => remove(r)}>
-                        Sil
-                      </button>
+                    <td className="px-3 py-2.5">
+                      <div className="flex flex-col items-end gap-1">{actions(r)}</div>
                     </td>
                   )}
                 </tr>
@@ -231,6 +269,7 @@ export function RecordManager<T extends Row>({
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );

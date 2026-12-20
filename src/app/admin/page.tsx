@@ -121,12 +121,12 @@ export default function AdminPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-5">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
           <div className="text-xs text-slate-500">Kullanıcı</div>
           <div className="text-2xl font-semibold">{people.length}</div>
         </div>
         {counts.map(({ r, n }) => (
-          <div key={r} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div key={r} className="rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
             <div className="text-xs text-slate-500">{ROLE_LABELS[r]}</div>
             <div className="text-2xl font-semibold">{n}</div>
           </div>
@@ -176,7 +176,7 @@ export default function AdminPage() {
                   <span className="flex-1 text-slate-800">{i.email}</span>
                   <span className="text-slate-600">{ROLE_LABELS[i.role]}</span>
                   <span className="text-xs text-slate-400">{fmtDate(i.created_at)}</span>
-                  <button onClick={() => removeInvite(i)} className="text-xs text-rose-600 hover:underline">
+                  <button onClick={() => removeInvite(i)} className="text-xs text-rose-700 hover:underline">
                     Sil
                   </button>
                 </li>

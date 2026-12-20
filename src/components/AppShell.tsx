@@ -4,12 +4,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "./AuthProvider";
+import { ThemeToggle } from "./ThemeToggle";
 import { Spinner } from "./ui";
 import { ROLE_LABELS, fmtDate } from "@/lib/constants";
 import { sb } from "@/lib/supabase";
 import type { Notification } from "@/lib/types";
 
 const PUBLIC_PATHS = ["/login"];
+/** Çok sütunlu tablo sayfaları ekranın tamamını kullanır */
+const WIDE_PATHS = ["/makale-listesi", "/yazarlar"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -29,7 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-full bg-slate-50">
       <TopBar />
-      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">{children}</main>
+      <main className={`mx-auto w-full px-4 py-8 sm:px-6 ${WIDE_PATHS.includes(pathname) ? "max-w-[1800px]" : "max-w-6xl"}`}>{children}</main>
     </div>
   );
 }
@@ -48,16 +51,16 @@ function TopBar() {
   ];
 
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
-        <Link href="/" className="flex items-center gap-2">
+    <header className="relative z-20 xl:sticky xl:top-0 border-b border-slate-200 bg-surface/90 backdrop-blur">
+      <div className="mx-auto flex min-h-16 max-w-[1800px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 xl:flex-nowrap sm:px-6">
+        <Link href="/" className="flex shrink-0 items-center gap-2">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-sm font-bold text-white">N</span>
           <span className="hidden text-sm font-semibold leading-tight text-slate-900 sm:block">
             Nöron
             <span className="block text-[11px] font-normal text-slate-500">Makale Takip Arayüzü</span>
           </span>
         </Link>
-        <nav className="flex min-w-0 gap-1 overflow-x-auto">
+        <nav className="order-last flex w-full flex-wrap gap-1 xl:order-none xl:w-auto xl:flex-nowrap">
           {links.map((l) => (
             <Link
               key={l.href}
@@ -70,7 +73,8 @@ function TopBar() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <ThemeToggle />
           <Bell />
           <Link href="/profile" title="Profilim" className="hidden rounded-lg px-2 py-1 text-right hover:bg-slate-100 md:block">
             <div className="text-sm font-medium text-slate-800">{profile?.full_name || profile?.email}</div>
@@ -157,10 +161,10 @@ function Bell() {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 mt-2 w-96 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+        <div className="absolute right-0 mt-2 w-96 overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-lg">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
             <span className="text-sm font-semibold text-slate-800">Bildirimler</span>
-            <button onClick={markAll} className="text-xs font-medium text-indigo-600 hover:underline">
+            <button onClick={markAll} className="text-xs font-medium text-indigo-700 hover:underline">
               Tümünü okundu yap
             </button>
           </div>

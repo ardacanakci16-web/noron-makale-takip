@@ -198,7 +198,7 @@ export default function ArticlePage() {
             <ol className="relative space-y-5 border-l border-slate-200 pl-5">
               {events.map((e) => (
                 <li key={e.id} className="relative">
-                  <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-indigo-500 ring-4 ring-white" />
+                  <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-indigo-500 ring-4 ring-surface" />
                   <div className="text-sm font-medium text-slate-800">{e.action}</div>
                   <div className="text-xs text-slate-500">
                     {fmtDate(e.created_at)} · {isReviewerOnly || (e.action.includes("hakem") && !showReviewerNames) ? "" : name(e.actor_id)}

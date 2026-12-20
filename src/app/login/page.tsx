@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Button, Field, inputCls } from "@/components/ui";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { errMsg, sb } from "@/lib/supabase";
 import { isEduTr } from "@/lib/constants";
 
@@ -67,7 +68,7 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-600 p-12 text-white lg:flex">
+      <div className="hidden flex-col justify-between bg-gradient-to-br from-[#4338ca] via-indigo-600 to-violet-600 p-12 text-white lg:flex">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/15 text-lg font-bold">N</span>
           <span className="text-lg font-semibold">Nöron</span>
@@ -87,10 +88,11 @@ export default function LoginPage() {
             ))}
           </ol>
         </div>
-        <p className="text-xs text-indigo-200">Yapay Zeka Araştırma Merkezi</p>
+        <p className="text-xs text-indigo-100">Yapay Zeka Araştırma Merkezi</p>
       </div>
 
-      <div className="flex items-center justify-center bg-slate-50 p-6">
+      <div className="relative flex items-center justify-center bg-slate-50 p-6">
+        <ThemeToggle className="absolute right-4 top-4" />
         <div className="w-full max-w-sm">
           <h2 className="text-2xl font-semibold text-slate-900">
             {mode === "login" ? "Giriş yap" : mode === "register" ? "Kayıt ol" : "Şifremi unuttum"}
@@ -120,7 +122,7 @@ export default function LoginPage() {
             {mode === "login" && (
               <button
                 type="button"
-                className="text-sm font-medium text-indigo-600 hover:underline"
+                className="text-sm font-medium text-indigo-700 hover:underline"
                 onClick={() => {
                   setMode("forgot");
                   setError("");
@@ -140,7 +142,7 @@ export default function LoginPage() {
           <p className="mt-6 text-center text-sm text-slate-600">
             {mode === "login" ? "Hesabınız yok mu?" : "Zaten hesabınız var mı?"}{" "}
             <button
-              className="font-medium text-indigo-600 hover:underline"
+              className="font-medium text-indigo-700 hover:underline"
               onClick={() => {
                 setMode(mode === "login" ? "register" : "login");
                 setError("");

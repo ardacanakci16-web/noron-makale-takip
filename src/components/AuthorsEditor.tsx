@@ -141,7 +141,7 @@ function IconBtn({
       onClick={onClick}
       disabled={disabled}
       className={`grid h-9 w-9 place-items-center rounded-lg text-sm ring-1 ring-inset ring-slate-300 disabled:opacity-30 ${
-        danger ? "text-rose-600 hover:bg-rose-50" : "text-slate-600 hover:bg-slate-100"
+        danger ? "text-rose-700 hover:bg-rose-50" : "text-slate-600 hover:bg-slate-100"
       }`}
     >
       {children}

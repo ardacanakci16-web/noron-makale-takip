@@ -1,9 +1,71 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-surface: var(--surface);
 }
 
-html {
+:root {
+  --surface: #ffffff;
   color-scheme: light;
+}
+
+/*
+ * Karanlık mod: bileşenlerdeki sınıfları değiştirmek yerine renk paleti ters çevrilir.
+ * 50-200 koyu zemin/kenarlık, 700-900 açık yazı olur. Düğme zeminleri (600) aynı kalır;
+ * bu yüzden renkli yazılarda 600 yerine 700 kullanın.
+ */
+:root.dark {
+  color-scheme: dark;
+  --surface: #151d2e;
+
+  --color-slate-50: #0c1220;
+  --color-slate-100: #222d42;
+  --color-slate-200: #2c384f;
+  --color-slate-300: #43516b;
+  --color-slate-400: #7c8ba3;
+  --color-slate-500: #98a5ba;
+  --color-slate-600: #b4bfd0;
+  --color-slate-700: #cdd6e3;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f4f7fb;
+
+  --color-indigo-50: #232b55;
+  --color-indigo-200: #3f4a8a;
+  --color-indigo-300: #5563b5;
+  --color-indigo-700: #a5b4fc;
+  --color-indigo-800: #c7d2fe;
+
+  --color-rose-50: #3d1a28;
+  --color-rose-200: #7a2c45;
+  --color-rose-700: #fda4af;
+  --color-rose-800: #fecdd3;
+
+  --color-emerald-50: #0f3229;
+  --color-emerald-200: #1c5a48;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+
+  --color-amber-50: #38290f;
+  --color-amber-200: #6b4e18;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+
+  --color-violet-50: #2d2350;
+  --color-violet-200: #54408f;
+  --color-violet-700: #c4b5fd;
+
+  --color-blue-50: #172c50;
+  --color-blue-200: #2a4d86;
+  --color-blue-700: #93c5fd;
+
+  --color-sky-50: #10304a;
+  --color-sky-200: #1f5479;
+  --color-sky-800: #bae6fd;
+
+  --color-teal-50: #0f3234;
+  --color-teal-200: #1c5a5b;
+  --color-teal-700: #5eead4;
 }
