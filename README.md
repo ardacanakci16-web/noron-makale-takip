@@ -111,6 +111,7 @@ noron-makale-takip/
 │   ├── 002_yazar_ve_eposta.sql # mevcut kurulumlar için güncelleme
 │   ├── 003_revizyonlar.sql     # edu.tr, düzenleme, silme, e-posta bildirimleri
 │   ├── 004_liste_ve_kontrol.sql # kontrol listesi, Yazar Bilgileri, Makale Listesi, dergi bilgileri
+│   ├── 005_dergi_revizyonu.sql  # dergi revizyonu (1. Editör → Yazar → 1. Editör onayı → 24s submit izni)
 │   ├── roles.example.sql       # başlangıç rolleri şablonu
 │   └── data.example.sql        # yazar bilgileri / makale listesi şablonu
 ├── KURULUM.md

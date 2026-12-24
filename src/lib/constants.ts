@@ -24,8 +24,8 @@ export const STATUS_INFO: Record<Status, { label: string; tone: Tone }> = {
   submit_expired: { label: "Submit izni süresi doldu", tone: "red" },
   submit_declared: { label: "Gönderim bildirildi", tone: "teal" },
   submitted: { label: "Submitlenmiştir", tone: "green" },
-  journal_revision: { label: "Dergiden revize (yazarda)", tone: "amber" },
-  journal_revision_done: { label: "Dergi revizyonu tamamlandı", tone: "teal" },
+  journal_revision: { label: "Dergi revizyonu (yazarda)", tone: "amber" },
+  journal_revision_done: { label: "Dergi revizyonu (1. Editör onayında)", tone: "blue" },
   journal_rejected: { label: "Dergiden red", tone: "red" },
   rework: { label: "Yeni dergi için düzenleniyor", tone: "amber" },
   accepted: { label: "Kabul Edilmiştir", tone: "green" },
@@ -95,6 +95,7 @@ export const FILE_KIND_LABELS: Record<ArticleFile["kind"], string> = {
   editor_note: "Editör dosyası",
   reviewer_file: "Hakem dosyası",
   journal_file: "Dergi hakem/revize dosyası",
+  journal_template: "Dergi şablonu",
   response: "Yanıt mektubu",
 };
 

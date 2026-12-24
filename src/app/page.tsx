@@ -43,12 +43,27 @@ export default function Dashboard() {
   }, [rows, myAssignments]);
 
   const editorTodo = useMemo(() => {
-    const st: Status[] = [];
-    if (has("primary_editor")) st.push("editor1_review", "submit_expired", "submit_declared", "journal_revision_done", "submitted");
-    if (has("secondary_editor")) st.push("editor2_review");
-    if (has("primary_editor") || has("secondary_editor")) st.push("reviewer_assignment", "journal_rejected");
-    return (rows ?? []).filter((r) => st.includes(r.status) && !mine.includes(r));
+    const conflictSt: Status[] = [];
+    const opsSt: Status[] = [];
+    if (has("primary_editor")) {
+      conflictSt.push("editor1_review");
+      opsSt.push("submit_expired", "submit_declared", "journal_revision_done");
+    }
+    if (has("secondary_editor")) conflictSt.push("editor2_review");
+    if (has("primary_editor") || has("secondary_editor")) {
+      conflictSt.push("reviewer_assignment");
+      opsSt.push("journal_rejected");
+    }
+    return (rows ?? []).filter((r) => (conflictSt.includes(r.status) && !mine.includes(r)) || opsSt.includes(r.status));
   }, [rows, has, mine]);
+
+  const journalRevisionList = useMemo(() => {
+    if (!has("primary_editor")) return [];
+    const order: Partial<Record<Status, number>> = { journal_revision_done: 0, submitted: 1, journal_revision: 2 };
+    return (rows ?? [])
+      .filter((r) => ["submitted", "journal_revision", "journal_revision_done"].includes(r.status))
+      .sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+  }, [rows, has]);
 
   const all = useMemo(() => {
     const list = rows ?? [];
@@ -138,6 +153,15 @@ export default function Dashboard() {
               <ArticleTable rows={editorTodo} now={now} />
             </Card>
           )}
+          {has("primary_editor") && (
+            <Card title="Dergi Revizyonu (1. Editör)">
+              {journalRevisionList.length === 0 ? (
+                <Empty text="Dergiye gönderilmiş veya dergi revizyonunda olan makale yok." />
+              ) : (
+                <JournalRevisionTable rows={journalRevisionList} now={now} />
+              )}
+            </Card>
+          )}
           <Card
             title="Tüm makaleler"
             actions={
@@ -191,6 +215,62 @@ function deadlineFor(r: Article) {
   if (r.status === "submit_window") return r.submit_deadline;
   if (r.status === "journal_revision") return r.journal_deadline;
   return null;
+}
+
+function JournalRevisionTable({ rows, now }: { rows: Row[]; now: number }) {
+  return (
+    <div className="-mx-5 -my-5 overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <tr>
+            <th className="px-5 py-2.5 font-medium">Başlık</th>
+            <th className="px-5 py-2.5 font-medium">Dergi</th>
+            <th className="px-5 py-2.5 font-medium">Durum</th>
+            <th className="px-5 py-2.5 font-medium">Süre</th>
+            <th className="px-5 py-2.5 font-medium">İşlem</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.map((r) => {
+            const rem = remaining(deadlineFor(r), now);
+            const action =
+              r.status === "journal_revision_done"
+                ? { href: `/articles/${r.id}#dergi-revizyonu-onay`, text: "Revizyonu onayla →", cls: "text-blue-700 font-semibold" }
+                : r.status === "submitted"
+                  ? { href: `/articles/${r.id}#dergi-revizyonu`, text: "Dergi revizyonu / şablon gönder →", cls: "text-indigo-700 font-medium" }
+                  : { href: `/articles/${r.id}`, text: "Yazar düzenliyor →", cls: "text-amber-700" };
+            return (
+              <tr key={r.id} className="hover:bg-slate-50">
+                <td className="max-w-xs px-5 py-3">
+                  <Link href={action.href} className="font-medium text-slate-900 hover:text-indigo-700">
+                    {r.title}
+                  </Link>
+                  <div className="mt-0.5 text-xs text-slate-500">
+                    {[...r.article_authors]
+                      .sort((a, b) => a.position - b.position)
+                      .map((a) => a.name)
+                      .join(", ")}
+                  </div>
+                </td>
+                <td className="px-5 py-3 text-slate-600">{r.journal_name || "-"}</td>
+                <td className="px-5 py-3">
+                  <StatusBadge status={r.status} />
+                </td>
+                <td className={`whitespace-nowrap px-5 py-3 text-xs ${rem?.overdue || rem?.urgent ? "font-medium text-rose-700" : "text-slate-600"}`}>
+                  {rem?.text ?? "-"}
+                </td>
+                <td className="whitespace-nowrap px-5 py-3 text-xs">
+                  <Link href={action.href} className={`hover:underline ${action.cls}`}>
+                    {action.text}
+                  </Link>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 function ArticleTable({ rows, now, highlightAuthor }: { rows: Row[]; now: number; highlightAuthor?: boolean }) {

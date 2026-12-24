@@ -46,7 +46,7 @@ export type ArticleAuthor = { article_id: string; position: number; user_id: str
 export type ArticleFile = {
   id: string;
   article_id: string;
-  kind: "manuscript" | "editor_note" | "reviewer_file" | "journal_file" | "response";
+  kind: "manuscript" | "editor_note" | "reviewer_file" | "journal_file" | "journal_template" | "response";
   path: string;
   file_name: string;
   uploaded_by: string;

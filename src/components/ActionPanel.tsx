@@ -80,9 +80,9 @@ function describe(s: ArticleData["article"]["status"]) {
     submit_window: "Yazarın 24 saat içinde kontrol listesini onaylayarak gönderim bildirimi yapması bekleniyor.",
     submit_expired: "24 saatlik submit izni doldu. Birincil Editör izni yeniden açabilir.",
     submit_declared: "Yazar gönderim bildirimini yaptı. Birincil Editörün 'Submitlenmiştir' durumunu işlemesi bekleniyor.",
-    submitted: "Makale dergiye gönderildi. Dergiden yanıt bekleniyor.",
-    journal_revision: "Dergiden revize geldi. Yazarın revizyonu son tarihe kadar tamamlaması bekleniyor.",
-    journal_revision_done: "Dergi revizyonu tamamlandı. Birincil Editörün yeniden 'Submitlenmiştir' işlemesi bekleniyor.",
+    submitted: "Makale dergiye gönderildi. Dergiden yanıt bekleniyor; revizyon gelirse Birincil Editör dergi revizyonu başlatarak makaleyi düzenlemeye açar.",
+    journal_revision: "Birincil Editör dergi revizyonu başlattı ve makaleyi düzenlemeye açtı. Yazar güncel PDF'i yükleyip Birincil Editör onayına göndermelidir.",
+    journal_revision_done: "Yazar dergi revizyonunu tamamladı. Birincil Editör onayladığında 24 saatlik submit izni açılır; ek düzeltme isterse makale yeniden yazara döner.",
     journal_rejected: "Dergiden red geldi. Editörler yeni dergi için düzenleme veya arşivleme kararı verecek.",
     rework: "Makale yeni dergi için düzenleniyor. Yazar güncel PDF'i yüklediğinde 24 saatlik submit izni açılır.",
     accepted: "Makale dergi tarafından kabul edildi. 🎉",
@@ -113,27 +113,41 @@ function AuthorActions({ data, reload }: Props) {
       editor_revision: "Editör revizyonunu gönder",
       reviewer_revision: "Hakem revizyonunu gönder",
       rework: "Yeni dergi için güncel hali yükle",
-      journal_revision: "Dergi revizyonunu tamamla",
+      journal_revision: "Dergi revizyonunu 1. Editör onayına gönder",
     };
     const pdfRequired = !(isDraft && hasManuscript);
     return (
       <Card title={titles[s]}>
         <div className="space-y-4">
-          {s !== "draft" && (
+          {s === "journal_revision" ? (
+            <Alert kind="info">
+              Dergi revizyonu notlarını, dergi şablonunu ve hakem dosyalarını <strong>Süreç geçmişi</strong> ve{" "}
+              <strong>Dosyalar</strong> bölümünden inceleyin. Düzenlediğiniz güncel PDF&apos;i yüklediğinizde makale{" "}
+              <strong>Birincil Editör onayına</strong> gönderilir.
+            </Alert>
+          ) : s !== "draft" ? (
             <Alert kind="info">
               Revizyon notlarını <strong>Süreç geçmişi</strong> ve <strong>Dosyalar</strong> bölümünden inceleyin.
             </Alert>
-          )}
-          <Field label={pdfRequired ? "Güncel derlenmiş PDF" : "Derlenmiş PDF (yüklendi, isterseniz değiştirin)"}>
+          ) : null}
+          <Field
+            label={
+              s === "journal_revision"
+                ? "Güncel revize edilmiş PDF"
+                : pdfRequired
+                  ? "Güncel derlenmiş PDF"
+                  : "Derlenmiş PDF (yüklendi, isterseniz değiştirin)"
+            }
+          >
             <FileInput file={pdf} onChange={setPdf} accept="application/pdf,.pdf" />
           </Field>
           {s === "journal_revision" && (
-            <Field label="Yanıt mektubu (isteğe bağlı)">
+            <Field label="Yanıt mektubu / revizyon tablosu (isteğe bağlı)">
               <FileInput file={resp} onChange={setResp} />
             </Field>
           )}
           {!isDraft && (
-            <Field label="Yapılan değişiklikler / not">
+            <Field label={s === "journal_revision" ? "Yapılan değişiklikler / 1. Editöre not" : "Yapılan değişiklikler / not"}>
               <textarea className={`${inputCls} min-h-24`} value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
           )}
@@ -161,11 +175,11 @@ function AuthorActions({ data, reload }: Props) {
                   setResp(null);
                   setNote("");
                 },
-                "Gönderildi.",
+                s === "journal_revision" ? "Dergi revizyonu Birincil Editör onayına gönderildi." : "Gönderildi.",
               )
             }
           >
-            Gönder
+            {s === "journal_revision" ? "1. Editör onayına gönder" : "Gönder"}
           </Button>
         </div>
       </Card>
@@ -296,9 +310,11 @@ function EditorActions(props: Props) {
     out.push(<EditorDecision key="dec" {...props} />);
   if (s === "reviewer_assignment") out.push(<AssignReviewers key="assign" {...props} />);
   if (s === "under_review") out.push(<ExtendReview key="ext" {...props} />);
-  if (primary && ["submit_expired", "submit_declared", "journal_revision_done", "submitted"].includes(s))
+  if (primary && s === "journal_revision_done") out.push(<JournalRevisionApproval key="jrev-ok" {...props} />);
+  if (primary && s === "submitted") out.push(<JournalRevisionCard key="jrev" {...props} />);
+  if (primary && ["submit_expired", "submit_declared", "submitted"].includes(s))
     out.push(<PrimaryStatus key="ps" {...props} />);
-  if (s === "submitted") out.push(<JournalResponse key="jr" {...props} />);
+  if (s === "submitted") out.push(<JournalRejection key="jrej" {...props} />);
   if (s === "journal_rejected") out.push(<AfterRejection key="ar" {...props} />);
   if (!["draft", "archived"].includes(s)) out.push(<ShareWithAuthor key="share" {...props} />);
 
@@ -434,7 +450,7 @@ function PrimaryStatus({ data, reload }: Props) {
             24 saatlik submit iznini yeniden aç
           </Button>
         )}
-        {(s === "submit_declared" || s === "journal_revision_done") && (
+        {s === "submit_declared" && (
           <>
             <Field label="Gönderilen dergi">
               <input className={inputCls} value={journal} onChange={(e) => setJournal(e.target.value)} />
@@ -498,59 +514,190 @@ function MultiFile({ files, setFiles }: { files: File[]; setFiles: (f: File[]) =
   );
 }
 
-function JournalResponse({ data, reload }: Props) {
+function JournalRevisionCard({ data, reload }: Props) {
   const { article } = data;
   const { busy, error, run } = useRunner(reload);
-  const [kind, setKind] = useState<"revision" | "rejected">("revision");
-  const [note, setNote] = useState("");
+  const [revType, setRevType] = useState<"" | "minor" | "major">("");
+  const [templates, setTemplates] = useState<File[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [deadline, setDeadline] = useState("");
+  const [note, setNote] = useState("");
 
   return (
-    <Card title="Dergiden yanıt geldi">
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1">
-          {(["revision", "rejected"] as const).map((k) => (
-            <button
-              key={k}
-              onClick={() => setKind(k)}
-              className={`rounded-md py-1.5 text-sm font-medium ${kind === k ? "bg-surface text-slate-900 shadow-sm" : "text-slate-600"}`}
-            >
-              {k === "revision" ? "Revize" : "Red"}
-            </button>
-          ))}
-        </div>
-        <Field label="Hakem / dergi dosyaları">
-          <MultiFile files={files} setFiles={setFiles} />
-        </Field>
-        {kind === "revision" && (
-          <Field label="Revizyon son tarihi">
+    <div id="dergi-revizyonu">
+      <Card title="Dergi Revizyonu (Yazara İlet)">
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">
+            Dergiden istenen revizyonları ve dergi şablonunu yazara ileterek makaleyi yeniden düzenlemeye açın. Yazar
+            düzenlemeyi tamamladığında makale onayınıza döner.
+          </p>
+          <Field label="Revizyon türü">
+            <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-slate-100 p-1">
+              {(
+                [
+                  { value: "", label: "Genel" },
+                  { value: "minor", label: "Minor" },
+                  { value: "major", label: "Major" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setRevType(opt.value)}
+                  className={`rounded-md py-1.5 text-xs font-medium ${
+                    revType === opt.value ? "bg-surface text-slate-900 shadow-sm" : "text-slate-600"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </Field>
+          <Field label="Dergi şablonu (isteğe bağlı)" hint="Yazara gönderilecek dergi şablonu, yanıt mektubu şablonu vb.">
+            <MultiFile files={templates} setFiles={setTemplates} />
+          </Field>
+          <Field label="Dergi hakem / revizyon dosyaları (isteğe bağlı)">
+            <MultiFile files={files} setFiles={setFiles} />
+          </Field>
+          <Field label="Revizyon son tarihi (isteğe bağlı)">
             <input type="datetime-local" className={inputCls} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
           </Field>
-        )}
+          <Field label="Dergi revizyonu notu / istenen değişiklikler">
+            <textarea
+              className={`${inputCls} min-h-24`}
+              placeholder="Derginin istediği düzeltmeleri veya hakem yorumlarını yazın..."
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Field>
+          {error && <Alert>{error}</Alert>}
+          <Button
+            className="w-full"
+            busy={busy === "jrev"}
+            onClick={() =>
+              run("jrev", async () => {
+                if (!note.trim() && templates.length === 0 && files.length === 0)
+                  throw new Error("En az bir revizyon notu, dergi şablonu veya hakem dosyası ekleyin.");
+                for (const f of templates) await uploadArticleFile(article.id, "journal_template", f);
+                for (const f of files) await uploadArticleFile(article.id, "journal_file", f);
+                await rpc("journal_response", {
+                  p_article: article.id,
+                  p_kind: "revision",
+                  p_note: note || null,
+                  p_deadline: deadline ? new Date(deadline).toISOString() : null,
+                  p_revision_type: revType || null,
+                });
+              })
+            }
+          >
+            Dergi revizyonunu yazara ilet (düzenlemeye aç)
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function JournalRevisionApproval({ data, reload }: Props) {
+  const { article } = data;
+  const { busy, error, run } = useRunner(reload);
+  const [note, setNote] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [deadline, setDeadline] = useState("");
+
+  const decide = (approve: boolean) =>
+    run(approve ? "ok" : "rev", async () => {
+      if (!approve && !note.trim()) throw new Error("Tekrar revizyon için not zorunludur.");
+      if (file) await uploadArticleFile(article.id, "editor_note", file);
+      await rpc("journal_revision_decide", {
+        p_article: article.id,
+        p_approve: approve,
+        p_note: note || null,
+        p_deadline: !approve && deadline ? new Date(deadline).toISOString() : null,
+      });
+    });
+
+  return (
+    <div id="dergi-revizyonu-onay">
+      <Card title="Dergi Revizyonu — Birincil Editör Onayı">
+        <div className="space-y-4">
+          <Alert kind="info">
+            Onayladığınızda yazara <strong>24 saatlik submit izni</strong> açılır; yazar gönderim bildirimi yaptıktan sonra
+            makaleyi yeniden <strong>Submitlenmiştir</strong> yapabilirsiniz.
+          </Alert>
+          <Field label="Not" hint="Ek düzeltme isterseniz zorunludur; yazara iletilir.">
+            <textarea className={`${inputCls} min-h-24`} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          <Field label="Ek dosya (isteğe bağlı)">
+            <FileInput file={file} onChange={setFile} />
+          </Field>
+          <Field label="Yeni son tarih (tekrar revizyon istenirse, isteğe bağlı)">
+            <input type="datetime-local" className={inputCls} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+          </Field>
+          {error && <Alert>{error}</Alert>}
+          <div className="space-y-2">
+            <Button variant="success" className="w-full" busy={busy === "ok"} onClick={() => decide(true)}>
+              Onayla (24 saatlik submit izni aç)
+            </Button>
+            <Button variant="secondary" className="w-full" busy={busy === "rev"} onClick={() => decide(false)}>
+              Tekrar revizyona gönder
+            </Button>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function JournalRejection({ data, reload }: Props) {
+  const { article } = data;
+  const { busy, error, run } = useRunner(reload);
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+
+  if (!open)
+    return (
+      <Button variant="secondary" className="w-full" onClick={() => setOpen(true)}>
+        Dergiden red geldi
+      </Button>
+    );
+
+  return (
+    <Card title="Dergiden red geldi">
+      <div className="space-y-4">
+        <Field label="Hakem / dergi dosyaları (isteğe bağlı)">
+          <MultiFile files={files} setFiles={setFiles} />
+        </Field>
         <Field label="Yazara not">
-          <textarea className={`${inputCls} min-h-24`} value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea className={`${inputCls} min-h-20`} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
         {error && <Alert>{error}</Alert>}
-        <Button
-          className="w-full"
-          variant={kind === "rejected" ? "danger" : "primary"}
-          busy={busy === "jr"}
-          onClick={() =>
-            run("jr", async () => {
-              if (kind === "revision" && !deadline) throw new Error("Revizyon son tarihini girin.");
-              for (const f of files) await uploadArticleFile(article.id, "journal_file", f);
-              await rpc("journal_response", {
-                p_article: article.id,
-                p_kind: kind,
-                p_note: note || null,
-                p_deadline: kind === "revision" ? new Date(deadline).toISOString() : null,
-              });
-            })
-          }
-        >
-          {kind === "revision" ? "Revizeyi yazara ilet" : "Reddi yazara ilet"}
-        </Button>
+        <div className="flex gap-3">
+          <Button
+            className="flex-1"
+            variant="danger"
+            busy={busy === "jrej"}
+            onClick={() =>
+              run("jrej", async () => {
+                if (!confirm("Makale 'Dergiden red' olarak işaretlensin mi?")) return;
+                for (const f of files) await uploadArticleFile(article.id, "journal_file", f);
+                await rpc("journal_response", {
+                  p_article: article.id,
+                  p_kind: "rejected",
+                  p_note: note || null,
+                  p_deadline: null,
+                  p_revision_type: null,
+                });
+              })
+            }
+          >
+            Reddi yazara ilet
+          </Button>
+          <Button variant="ghost" onClick={() => setOpen(false)}>
+            Kapat
+          </Button>
+        </div>
       </div>
     </Card>
   );
