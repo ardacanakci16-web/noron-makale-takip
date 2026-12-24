@@ -37,6 +37,8 @@ export function RecordManager<T extends Row>({
   itemLabel,
   searchKeys,
   filter,
+  extraActions,
+  reloadKey,
 }: {
   table: string;
   fields: FieldDef<T>[];
@@ -47,6 +49,10 @@ export function RecordManager<T extends Row>({
   searchKeys: (keyof T & string)[];
   /** ek filtre (ör. durum) */
   filter?: { key: keyof T & string; label: string; options: string[] };
+  /** her satıra ek işlem düğmeleri */
+  extraActions?: (row: T) => React.ReactNode;
+  /** dışarıdan tabloyu yenilemek için sayaç */
+  reloadKey?: number;
 }) {
   const [rows, setRows] = useState<T[] | null>(null);
   const [error, setError] = useState("");
@@ -67,7 +73,7 @@ export function RecordManager<T extends Row>({
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, reloadKey]);
 
   const visible = useMemo(() => {
     const needle = q.trim().toLocaleLowerCase("tr");
@@ -127,6 +133,7 @@ export function RecordManager<T extends Row>({
 
   const actions = (r: T) => (
     <>
+      {extraActions?.(r)}
       <button className="text-indigo-700 hover:underline" onClick={() => edit(r)}>
         Düzenle
       </button>
@@ -243,7 +250,7 @@ export function RecordManager<T extends Row>({
                     {c.label}
                   </th>
                 ))}
-                {canEdit && <th className="w-20 px-3 py-2.5" />}
+                {canEdit && <th className={`${extraActions ? "w-28" : "w-20"} px-3 py-2.5`} />}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
