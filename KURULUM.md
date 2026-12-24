@@ -43,8 +43,10 @@ Kişiler bu e-postalarla kayıt olduğunda rolleri otomatik gelir. Sonradan değ
 Yazar PDF yükler → Birincil Editör → İkincil Editör (ikisinde de revizyon yazara döner, düzeltme sonrası
 Birincil Editörden yeniden başlar) → editör 3 hakem atar ve süre belirler → 3 onay **veya** süre dolunca
 2 onay (revizyon talebi yoksa) → yazara 24 saatlik submit izni → 5 maddelik kontrol listesi → tüm
-editörlere bildirim → Birincil Editör "Submitlenmiştir" / "Kabul Edilmiştir" → dergiden revize/red
-durumunda editörler dosya + süre iletir; red sonrası yeni dergi için düzenleme veya arşiv.
+editörlere bildirim → Birincil Editör "Submitlenmiştir" / "Kabul Edilmiştir" → dergiden revizyon gelirse
+yalnızca Birincil Editör dergi şablonu + dosyalar ile makaleyi yazara düzenlemeye açar → yazar güncel PDF
+yükleyip Birincil Editör onayına gönderir → onayda yeniden 24 saatlik submit izni açılır (veya tekrar
+revizyona döner); red sonrası yeni dergi için düzenleme veya arşiv.
 
 ## Notlar
 - Süre kontrolleri (hakem süresi, 24 saat), biri uygulamayı açtığında otomatik yapılır.
