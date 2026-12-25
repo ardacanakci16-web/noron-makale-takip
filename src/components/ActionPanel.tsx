@@ -81,8 +81,8 @@ function describe(s: ArticleData["article"]["status"]) {
     submit_expired: "24 saatlik submit izni doldu. Birincil Editör izni yeniden açabilir.",
     submit_declared: "Yazar gönderim bildirimini yaptı. Birincil Editörün 'Submitlenmiştir' durumunu işlemesi bekleniyor.",
     submitted: "Makale dergiye gönderildi. Dergiden yanıt bekleniyor; revizyon gelirse Birincil Editör dergi revizyonu başlatarak makaleyi düzenlemeye açar.",
-    journal_revision: "Birincil Editör dergi revizyonu başlattı ve makaleyi düzenlemeye açtı. Yazar güncel PDF'i yükleyip Birincil Editör onayına göndermelidir.",
-    journal_revision_done: "Yazar dergi revizyonunu tamamladı. Birincil Editör onayladığında 24 saatlik submit izni açılır; ek düzeltme isterse makale yeniden yazara döner.",
+    journal_revision: "Birincil Editör dergi revizyonu başlattı ve makaleyi düzenlemeye açtı. Yazar güncel PDF'i yükleyip gönderdiğinde makale yeniden Birincil Editör → İkincil Editör → 3 iç hakem onayından geçer.",
+    journal_revision_done: "Dergi revizyonu tamamlandı. Birincil Editör onayından başlayarak süreç ilerler.",
     journal_rejected: "Dergiden red geldi. Editörler yeni dergi için düzenleme veya arşivleme kararı verecek.",
     rework: "Makale yeni dergi için düzenleniyor. Yazar güncel PDF'i yüklediğinde 24 saatlik submit izni açılır.",
     accepted: "Makale dergi tarafından kabul edildi. 🎉",
@@ -113,7 +113,7 @@ function AuthorActions({ data, reload }: Props) {
       editor_revision: "Editör revizyonunu gönder",
       reviewer_revision: "Hakem revizyonunu gönder",
       rework: "Yeni dergi için güncel hali yükle",
-      journal_revision: "Dergi revizyonunu 1. Editör onayına gönder",
+      journal_revision: "Dergi revizyonunu gönder",
     };
     const pdfRequired = !(isDraft && hasManuscript);
     return (
@@ -122,8 +122,8 @@ function AuthorActions({ data, reload }: Props) {
           {s === "journal_revision" ? (
             <Alert kind="info">
               Dergi revizyonu notlarını, dergi şablonunu ve hakem dosyalarını <strong>Süreç geçmişi</strong> ve{" "}
-              <strong>Dosyalar</strong> bölümünden inceleyin. Düzenlediğiniz güncel PDF&apos;i yüklediğinizde makale{" "}
-              <strong>Birincil Editör onayına</strong> gönderilir.
+              <strong>Dosyalar</strong> bölümünden inceleyin. Güncel PDF&apos;i yükleyip gönderdiğinizde makale yeniden{" "}
+              <strong>Birincil Editör → İkincil Editör → 3 iç hakem</strong> onay sürecinden geçer.
             </Alert>
           ) : s !== "draft" ? (
             <Alert kind="info">
@@ -179,7 +179,7 @@ function AuthorActions({ data, reload }: Props) {
               )
             }
           >
-            {s === "journal_revision" ? "1. Editör onayına gönder" : "Gönder"}
+            {s === "journal_revision" ? "Gönder (1. Editör onayına)" : "Gönder"}
           </Button>
         </div>
       </Card>
@@ -529,7 +529,7 @@ function JournalRevisionCard({ data, reload }: Props) {
         <div className="space-y-4">
           <p className="text-sm text-slate-600">
             Dergiden istenen revizyonları ve dergi şablonunu yazara ileterek makaleyi yeniden düzenlemeye açın. Yazar
-            düzenlemeyi tamamladığında makale onayınıza döner.
+            düzenlemeyi tamamladığında makale yeniden Birincil Editör → İkincil Editör → 3 iç hakem onayından geçer.
           </p>
           <Field label="Revizyon türü">
             <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-slate-100 p-1">

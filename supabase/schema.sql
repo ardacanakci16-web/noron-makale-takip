@@ -1348,10 +1348,13 @@ begin
     perform private.open_submit_window(p_article);
 
   elsif a.status = 'journal_revision' then
-    update public.articles set status = 'journal_revision_done', updated_at = now() where id = p_article;
-    perform private.log(p_article, 'Dergi revizyonu Birincil Editör onayına gönderildi', p_note);
+    update public.articles
+       set status = 'editor1_review',
+           updated_at = now()
+     where id = p_article;
+    perform private.log(p_article, 'Dergi revizyonu tamamlandı — Birincil Editör onayına gönderildi', p_note);
     perform private.notify(private.role_ids(array['primary_editor']::public.app_role[]),
-      p_article, private.title_of(p_article) || ' için yazar dergi revizyonunu tamamladı, Birincil Editör onayınızı bekliyor.');
+      p_article, private.title_of(p_article) || ' için dergi revizyonu tamamlandı, Birincil Editör onayınızı bekliyor.');
   else
     raise exception 'Makale bu aşamada gönderilemez.';
   end if;

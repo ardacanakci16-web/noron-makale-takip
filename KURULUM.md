@@ -2,7 +2,7 @@
 
 ## 0. Mevcut kurulumu güncelleme
 Veritabanı daha önce kurulduysa yalnızca sırasıyla güncellemeleri çalıştır:
-`supabase/002_yazar_ve_eposta.sql`, `supabase/003_revizyonlar.sql`, `supabase/004_liste_ve_kontrol.sql`, `supabase/005_dergi_revizyonu.sql`, `supabase/006_liste_revizyon.sql`.
+`supabase/002_yazar_ve_eposta.sql`, `supabase/003_revizyonlar.sql`, `supabase/004_liste_ve_kontrol.sql`, `supabase/005_dergi_revizyonu.sql`, `supabase/006_liste_revizyon.sql`, `supabase/007_dergi_revizyon_tam_surec.sql`.
 Ardından Yazar Bilgileri ve eski Makale Listesi kayıtları için `supabase/data.local.sql` dosyasını çalıştır
 (örnek biçim: `supabase/data.example.sql`). Bu dosyalar tekrar çalıştırıldığında çift kayıt oluşturmaz.
 
@@ -45,8 +45,8 @@ Birincil Editörden yeniden başlar) → editör 3 hakem atar ve süre belirler 
 2 onay (revizyon talebi yoksa) → yazara 24 saatlik submit izni → 5 maddelik kontrol listesi → tüm
 editörlere bildirim → Birincil Editör "Submitlenmiştir" / "Kabul Edilmiştir" → dergiden revizyon gelirse
 yalnızca Birincil Editör dergi şablonu + dosyalar ile makaleyi yazara düzenlemeye açar → yazar güncel PDF
-yükleyip Birincil Editör onayına gönderir → onayda yeniden 24 saatlik submit izni açılır (veya tekrar
-revizyona döner); red sonrası yeni dergi için düzenleme veya arşiv.
+yükleyip gönderdiğinde süreç yeniden Birincil Editör → İkincil Editör → 3 iç hakem → 24 saatlik submit
+izni → Submitlenmiştir olarak işler; red sonrası yeni dergi için düzenleme veya arşiv.
 
 ## Notlar
 - Süre kontrolleri (hakem süresi, 24 saat), biri uygulamayı açtığında otomatik yapılır.
