@@ -51,7 +51,7 @@ function TopBar() {
   ];
 
   return (
-    <header className="relative z-20 xl:sticky xl:top-0 border-b border-slate-200 bg-surface/90 backdrop-blur">
+    <header className="relative z-20 xl:sticky xl:top-0 border-b border-slate-200 bg-surface/90 backdrop-blur print:hidden">
       <div className="mx-auto flex min-h-16 max-w-[1800px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 xl:flex-nowrap sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-sm font-bold text-white">N</span>

@@ -5,15 +5,41 @@ import { useAuth } from "@/components/AuthProvider";
 import { Alert, Button, Card, Field, Spinner, inputCls } from "@/components/ui";
 import { ASSIGNABLE_ROLES, ROLE_LABELS, fmtDate } from "@/lib/constants";
 import { errMsg, sb } from "@/lib/supabase";
-import type { Profile, Role } from "@/lib/types";
+import type { AuditLog, Profile, Role } from "@/lib/types";
 
 type Invite = { email: string; role: Role; created_at: string };
+
+const ENTITY_LABELS: Record<string, string> = {
+  article: "Makale",
+  user_role: "Rol",
+  role_invite: "Rol Daveti",
+  publication: "Makale Listesi",
+  researcher: "Yazar Bilgisi",
+};
+
+function downloadAuditCsv(logs: AuditLog[]) {
+  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const header = ["ID", "Tarih", "İşlemi Yapan", "Varlık", "İşlem", "Özet"];
+  const lines = [
+    header.map(esc).join(","),
+    ...logs.map((l) => [l.id, l.created_at, l.actor_email || "Sistem", ENTITY_LABELS[l.entity_type] || l.entity_type, l.action, l.summary].map(esc).join(",")),
+  ];
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `noron-iso9001-denetim-kayitlari-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export default function AdminPage() {
   const { has, user, refresh } = useAuth();
   const [people, setPeople] = useState<(Profile & { created_at: string })[] | null>(null);
   const [roles, setRoles] = useState<Map<string, Set<Role>>>(new Map());
   const [invites, setInvites] = useState<Invite[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [auditFilter, setAuditFilter] = useState("");
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState<string | null>(null);
@@ -23,10 +49,11 @@ export default function AdminPage() {
   const [invBusy, setInvBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [p, r, i] = await Promise.all([
+    const [p, r, i, al] = await Promise.all([
       sb().from("profiles").select("id,email,full_name,created_at").order("created_at"),
       sb().from("user_roles").select("user_id,role"),
       sb().from("role_invites").select("*").order("created_at", { ascending: false }),
+      sb().from("audit_logs").select("*").order("created_at", { ascending: false }).limit(100),
     ]);
     const m = new Map<string, Set<Role>>();
     for (const x of r.data ?? []) {
@@ -36,6 +63,7 @@ export default function AdminPage() {
     setPeople(p.data ?? []);
     setRoles(m);
     setInvites(i.data ?? []);
+    setAuditLogs((al.data as AuditLog[]) ?? []);
   }, []);
 
   useEffect(() => {
@@ -232,6 +260,65 @@ export default function AdminPage() {
             </tbody>
           </table>
         </div>
+      </Card>
+
+      <Card
+        title="ISO 9001 Denetim Kayıtları (Değiştirilemez)"
+        actions={
+          <div className="flex items-center gap-2">
+            <select
+              value={auditFilter}
+              onChange={(e) => setAuditFilter(e.target.value)}
+              className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
+            >
+              <option value="">Tüm kayıtlar</option>
+              {Object.entries(ENTITY_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+            {auditLogs.length > 0 && (
+              <Button variant="secondary" onClick={() => downloadAuditCsv(auditLogs)}>
+                CSV İndir
+              </Button>
+            )}
+          </div>
+        }
+      >
+        {auditLogs.length === 0 ? (
+          <p className="text-sm text-slate-500">
+            Henüz denetim kaydı yok. Rol, Makale Listesi, Yazar Bilgisi değişiklikleri ve gerekçeli makale silme işlemleri
+            otomatik olarak buraya kaydedilir.
+          </p>
+        ) : (
+          <div className="-mx-5 -my-5 overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 text-left uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Tarih</th>
+                  <th className="px-4 py-2.5 font-medium">İşlemi Yapan</th>
+                  <th className="px-4 py-2.5 font-medium">Alan</th>
+                  <th className="px-4 py-2.5 font-medium">İşlem</th>
+                  <th className="px-4 py-2.5 font-medium">Özet</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {auditLogs
+                  .filter((l) => !auditFilter || l.entity_type === auditFilter)
+                  .map((l) => (
+                    <tr key={l.id} className="hover:bg-slate-50">
+                      <td className="whitespace-nowrap px-4 py-2.5 text-slate-500">{fmtDate(l.created_at)}</td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">{l.actor_email || "Sistem"}</td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-slate-600">{ENTITY_LABELS[l.entity_type] || l.entity_type}</td>
+                      <td className="whitespace-nowrap px-4 py-2.5 font-mono font-medium text-slate-700">{l.action}</td>
+                      <td className="px-4 py-2.5 text-slate-800">{l.summary}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
     </div>
   );

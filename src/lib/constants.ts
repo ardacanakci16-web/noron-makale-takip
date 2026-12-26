@@ -124,3 +124,21 @@ export function remaining(iso: string | null | undefined, now: number) {
 export function isEduTr(email: string) {
   return /^[^\s@]+@[^\s@]+\.edu\.tr$/i.test(email.trim());
 }
+
+/** Yalnızca http:// veya https:// protokolüne izin verir (XSS koruması) */
+export function safeHttpUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url.trim());
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Geçerli ORCID biçimini (0000-0000-0000-000X) doğrular */
+export function safeOrcid(orcid: string | null | undefined): string | null {
+  if (!orcid) return null;
+  const clean = orcid.trim();
+  return /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/i.test(clean) ? clean : null;
+}

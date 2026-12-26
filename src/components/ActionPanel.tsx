@@ -399,7 +399,7 @@ function AssignReviewers({ data, reload }: Props) {
           ))}
         </ul>
         <Field label="Değerlendirme süresi (gün)">
-          <input type="number" min={1} className={inputCls} value={days} onChange={(e) => setDays(Number(e.target.value))} />
+          <input type="number" min={1} max={90} className={inputCls} value={days} onChange={(e) => setDays(Number(e.target.value))} />
         </Field>
         {error && <Alert>{error}</Alert>}
         <Button
@@ -421,7 +421,7 @@ function ExtendReview({ data, reload }: Props) {
   return (
     <Card title="Hakem süresini uzat">
       <div className="flex gap-3">
-        <input type="number" min={1} className={inputCls} value={days} onChange={(e) => setDays(Number(e.target.value))} />
+        <input type="number" min={1} max={90} className={inputCls} value={days} onChange={(e) => setDays(Number(e.target.value))} />
         <Button
           variant="secondary"
           busy={busy === "ext"}
@@ -890,18 +890,19 @@ function EditArticle({ data, reload }: Props) {
 function DeleteArticle({ data }: Props) {
   const router = useRouter();
   const { article } = data;
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [confirmWord, setConfirmWord] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function del() {
-    if (!confirm(`"${article.title}" makalesi, tüm dosyaları ve süreç geçmişiyle birlikte KALICI olarak silinecek. Bu işlem geri alınamaz. Devam edilsin mi?`))
-      return;
-    if (prompt('Onaylamak için "SİL" yazın:')?.trim().toLocaleUpperCase("tr") !== "SİL") return;
-    setBusy(true);
     setError("");
+    if (!reason.trim()) return setError("ISO 9001 kayıt izlenebilirliği için silme gerekçesi zorunludur.");
+    if (confirmWord.trim().toLocaleUpperCase("tr") !== "SİL") return setError('Onaylamak için "SİL" yazmalısınız.');
+    setBusy(true);
     try {
-      await rpc("delete_article", { p_article: article.id });
-      // Kayıt silindikten sonra dosyaları temizle (editör yetkisi makaleden bağımsız)
+      await rpc("delete_article", { p_article: article.id, p_reason: reason.trim() });
       await removeArticleFolder(article.id).catch(() => {});
       window.dispatchEvent(new Event("noron:refresh"));
       router.replace("/");
@@ -911,12 +912,42 @@ function DeleteArticle({ data }: Props) {
     }
   }
 
-  return (
-    <div className="space-y-2">
-      {error && <Alert>{error}</Alert>}
-      <Button variant="danger" className="w-full" busy={busy} onClick={del}>
+  if (!open) {
+    return (
+      <Button variant="danger" className="w-full" onClick={() => setOpen(true)}>
         Makaleyi kalıcı olarak sil
       </Button>
-    </div>
+    );
+  }
+
+  return (
+    <Card title="Makaleyi kalıcı olarak sil">
+      <div className="space-y-3">
+        <Alert>
+          Bu işlem geri alınamaz. ISO 9001 denetim izi kapsamında makale özeti ve silme gerekçesi değiştirilemez denetim
+          kayıtlarına yazılır.
+        </Alert>
+        <Field label="Silme gerekçesi *">
+          <textarea
+            className={`${inputCls} min-h-20`}
+            placeholder="Ör. Mükerrer kayıt, yazar talebiyle geri çekme..."
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
+        <Field label='Onay için "SİL" yazın *'>
+          <input className={inputCls} value={confirmWord} onChange={(e) => setConfirmWord(e.target.value)} placeholder="SİL" />
+        </Field>
+        {error && <Alert>{error}</Alert>}
+        <div className="flex gap-2">
+          <Button variant="danger" className="flex-1" busy={busy} onClick={del}>
+            Kalıcı olarak sil
+          </Button>
+          <Button variant="ghost" onClick={() => setOpen(false)}>
+            Vazgeç
+          </Button>
+        </div>
+      </div>
+    </Card>
   );
 }

@@ -4,41 +4,57 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { Alert, Card, Spinner, StatusBadge, useNow } from "@/components/ui";
+import { Alert, Button, Card, Spinner, StatusBadge, useNow } from "@/components/ui";
 import { ActionPanel } from "@/components/ActionPanel";
-import { FILE_KIND_LABELS, fmtDate, remaining } from "@/lib/constants";
-import { errMsg, sb } from "@/lib/supabase";
-import type { ArticleData, Profile } from "@/lib/types";
+import { CHECKLIST, FILE_KIND_LABELS, STATUS_INFO, UPLOAD_CHECKLIST, fmtDate, remaining, safeHttpUrl } from "@/lib/constants";
+import { sb } from "@/lib/supabase";
+import type { ArticleData, Assignment, Profile, SubmissionChecklistRecord, UploadChecklistRecord } from "@/lib/types";
 
 export default function ArticlePage() {
   const { id } = useParams<{ id: string }>();
   const { user, isEditor } = useAuth();
   const [data, setData] = useState<ArticleData | null>(null);
+  const [upChecks, setUpChecks] = useState<UploadChecklistRecord[]>([]);
+  const [subChecks, setSubChecks] = useState<SubmissionChecklistRecord[]>([]);
   const [notFound, setNotFound] = useState(false);
   const now = useNow();
 
   const load = useCallback(async () => {
     await sb().rpc("check_deadlines");
-    const [a, au, f, ev, as, pp] = await Promise.all([
+    const [a, au, f, ev, revRpc, pp, uc, sc] = await Promise.all([
       sb().from("articles").select("*").eq("id", id).maybeSingle(),
       sb().from("article_authors").select("*").eq("article_id", id).order("position"),
       sb().from("article_files").select("*").eq("article_id", id).order("created_at", { ascending: false }),
       sb().from("article_events").select("*").eq("article_id", id).order("created_at", { ascending: false }),
-      sb().from("reviewer_assignments").select("*").eq("article_id", id).order("assigned_at"),
+      sb().rpc("get_article_reviews", { p_article: id }),
       sb().from("profiles").select("id,email,full_name"),
+      sb().from("upload_checklists").select("*").eq("article_id", id).order("created_at", { ascending: false }),
+      sb().from("submission_checklists").select("*").eq("article_id", id).order("created_at", { ascending: false }),
     ]);
     if (!a.data) {
       setNotFound(true);
       return;
     }
+
+    // 008 migration henüz uygulanmadıysa eski sorguya düş
+    let assignments: Assignment[] = [];
+    if (!revRpc.error && Array.isArray(revRpc.data)) {
+      assignments = (revRpc.data as Assignment[]).map((r) => ({ ...r, article_id: id }));
+    } else {
+      const legacy = await sb().from("reviewer_assignments").select("*").eq("article_id", id).order("assigned_at");
+      assignments = (legacy.data as Assignment[]) ?? [];
+    }
+
     setData({
       article: a.data,
       authors: au.data ?? [],
       files: f.data ?? [],
       events: ev.data ?? [],
-      assignments: as.data ?? [],
+      assignments,
       people: new Map((pp.data ?? []).map((p: Profile) => [p.id, p])),
     });
+    setUpChecks((uc.data as UploadChecklistRecord[]) ?? []);
+    setSubChecks((sc.data as SubmissionChecklistRecord[]) ?? []);
   }, [id]);
 
   useEffect(() => {
@@ -65,6 +81,7 @@ export default function ArticlePage() {
 
   const { article, authors, files, events, assignments, people } = data;
   const name = (uid: string | null) => (uid ? people.get(uid)?.full_name || people.get(uid)?.email || "—" : "Sistem");
+  const journalHref = safeHttpUrl(article.journal_url);
 
   const deadline =
     article.status === "under_review"
@@ -76,18 +93,29 @@ export default function ArticlePage() {
           : null;
   const rem = deadline ? remaining(deadline.at, now) : null;
 
-  // Hakem sonuçları: editörler isimleri görür, yazarlar "Hakem 1/2/3" olarak görür
   const showReviewerNames = isEditor;
   const isReviewerOnly = !isEditor && !isAuthor;
 
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/" className="text-sm text-slate-500 hover:text-slate-700">
-          ← Ana sayfa
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <Link href="/" className="text-sm text-slate-500 hover:text-slate-700">
+            ← Ana sayfa
+          </Link>
+          {(isEditor || isAuthor) && (
+            <Button variant="secondary" onClick={() => window.print()}>
+              ISO 9001 Denetim Raporu Yazdır / PDF
+            </Button>
+          )}
+        </div>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
+            {article.doc_code && (
+              <div className="mb-1.5 inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200">
+                Doküman Kodu: {article.doc_code}
+              </div>
+            )}
             <h1 className="text-2xl font-semibold leading-snug text-slate-900">{article.title}</h1>
             <p className="mt-2 text-sm text-slate-600">
               {authors.map((a) => `${a.position}. ${a.name}`).join(" · ")}
@@ -98,8 +126,8 @@ export default function ArticlePage() {
             {article.journal_name && (
               <span className="text-xs text-slate-500">
                 Dergi:{" "}
-                {article.journal_url ? (
-                  <a href={article.journal_url} target="_blank" rel="noopener" className="text-indigo-700 hover:underline">
+                {journalHref ? (
+                  <a href={journalHref} target="_blank" rel="noopener noreferrer" className="text-indigo-700 hover:underline">
                     {article.journal_name}
                   </a>
                 ) : (
@@ -128,13 +156,13 @@ export default function ArticlePage() {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_380px] print:block">
         <div className="space-y-6">
           <Card title="Abstract">
             <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{article.abstract}</p>
           </Card>
 
-          <Card title="Dosyalar">
+          <Card title="Dosyalar (Sürüm Kontrollü)">
             {files.length === 0 ? (
               <p className="text-sm text-slate-500">Henüz dosya yok.</p>
             ) : (
@@ -150,15 +178,20 @@ export default function ArticlePage() {
                         <a
                           href={`/dosya?path=${encodeURIComponent(f.path)}`}
                           target="_blank"
-                          rel="noopener"
+                          rel="noopener noreferrer"
                           className="block truncate text-left text-sm font-medium text-indigo-700 hover:underline"
                         >
                           {f.file_name}
                         </a>
                         <div className="text-xs text-slate-500">
                           {FILE_KIND_LABELS[f.kind]}
+                          {f.version != null && (
+                            <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                              v{f.version}
+                            </span>
+                          )}
                           {f.kind === "manuscript" && i === files.findIndex((x) => x.kind === "manuscript") && (
-                            <span className="ml-1 font-medium text-emerald-700">(güncel)</span>
+                            <span className="ml-1.5 font-medium text-emerald-700">(güncel)</span>
                           )}{" "}
                           · {f.kind === "reviewer_file" && !showReviewerNames ? "Hakem" : name(f.uploaded_by)} · {fmtDate(f.created_at)}
                         </div>
@@ -173,10 +206,10 @@ export default function ArticlePage() {
             <Card title={`Hakem değerlendirmeleri (Tur ${article.round})`}>
               <ul className="space-y-3">
                 {assignments.map((r, i) => (
-                  <li key={r.reviewer_id} className="rounded-lg border border-slate-200 p-3">
+                  <li key={r.reviewer_id ?? `anon-${i}`} className="rounded-lg border border-slate-200 p-3">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-slate-800">
-                        {showReviewerNames ? name(r.reviewer_id) : `Hakem ${i + 1}`}
+                        {r.reviewer_label || (showReviewerNames ? name(r.reviewer_id) : `Hakem ${i + 1}`)}
                       </span>
                       <span
                         className={`text-xs font-medium ${
@@ -194,6 +227,43 @@ export default function ArticlePage() {
             </Card>
           )}
 
+          {(isEditor || isAuthor) && (upChecks.length > 0 || subChecks.length > 0) && (
+            <Card title="ISO 9001 Kalite Kontrol Kanıtları">
+              <div className="space-y-3 text-sm">
+                {subChecks.map((c) => {
+                  const okCount = CHECKLIST.filter((m) => c.items?.[m.key]).length;
+                  return (
+                    <div key={`sub-${c.id}`} className="rounded-lg border border-teal-200 bg-teal-50/40 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium text-slate-900">
+                          Gönderim Kontrol Listesi ({okCount}/{CHECKLIST.length} madde onaylı)
+                        </span>
+                        <span className="text-xs text-slate-500">{fmtDate(c.created_at)}</span>
+                      </div>
+                      <div className="mt-1 text-xs text-slate-600">
+                        Onaylayan: {name(c.user_id)}
+                        {c.journal_name ? ` · Hedef Dergi: ${c.journal_name}` : ""}
+                      </div>
+                    </div>
+                  );
+                })}
+                {upChecks.map((c) => (
+                  <div key={`up-${c.id}`} className="rounded-lg border border-slate-200 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-slate-900">
+                        Yükleme Öncesi Kontrol Listesi ({c.items.length}/{UPLOAD_CHECKLIST.length} madde onaylı)
+                      </span>
+                      <span className="text-xs text-slate-500">{fmtDate(c.created_at)}</span>
+                    </div>
+                    <div className="mt-1 text-xs text-slate-600">
+                      Onaylayan: {name(c.user_id)} · Aşama: {STATUS_INFO[c.status]?.label ?? c.status}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
           <Card title="Süreç geçmişi">
             <ol className="relative space-y-5 border-l border-slate-200 pl-5">
               {events.map((e) => (
@@ -201,7 +271,10 @@ export default function ArticlePage() {
                   <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-indigo-500 ring-4 ring-surface" />
                   <div className="text-sm font-medium text-slate-800">{e.action}</div>
                   <div className="text-xs text-slate-500">
-                    {fmtDate(e.created_at)} · {isReviewerOnly || (e.action.includes("hakem") && !showReviewerNames) ? "" : name(e.actor_id)}
+                    {fmtDate(e.created_at)}
+                    {isReviewerOnly || (e.action.toLocaleLowerCase("tr").includes("hakem") && !showReviewerNames)
+                      ? ""
+                      : ` · ${name(e.actor_id)}`}
                   </div>
                   {e.note && (
                     <p className="mt-1.5 whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{e.note}</p>
@@ -212,7 +285,7 @@ export default function ArticlePage() {
           </Card>
         </div>
 
-        <div className="lg:sticky lg:top-24 lg:self-start">
+        <div className="lg:sticky lg:top-24 lg:self-start print:hidden">
           <ActionPanel data={data} isAuthor={isAuthor} reload={reload} now={now} />
         </div>
       </div>

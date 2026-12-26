@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const n = (data as { email: string; full_name: string; message: string; article_id: string | null; article_title: string | null }[])?.[0];
   if (!n) return Response.json({ ok: true, sent: false });
 
-  const site = (process.env.SITE_URL || new URL(request.url).origin).replace(/\/$/, "");
+  const site = (process.env.SITE_URL || "https://noron-makale-takip.vercel.app").replace(/\/$/, "");
   const link = n.article_id ? `${site}/articles/${n.article_id}` : site;
 
   const transporter = nodemailer.createTransport({
@@ -40,13 +40,17 @@ export async function POST(request: Request) {
     auth: { user, pass },
   });
 
-  await transporter.sendMail({
-    from: `"Nöron Makale Takip" <${user}>`,
-    to: n.email,
-    subject: `Nöron: ${truncate(n.message, 90)}`,
-    text: `Merhaba ${n.full_name || ""},\n\n${n.message}\n\n${link}\n\n— Nöron Makale Takip Arayüzü`,
-    html: emailHtml(n.full_name, n.message, link),
-  });
+  try {
+    await transporter.sendMail({
+      from: `"Nöron Makale Takip" <${user}>`,
+      to: n.email,
+      subject: `Nöron: ${truncate(n.message, 90)}`,
+      text: `Merhaba ${n.full_name || ""},\n\n${n.message}\n\n${link}\n\n— Nöron Makale Takip Arayüzü`,
+      html: emailHtml(n.full_name, n.message, link),
+    });
+  } catch {
+    return Response.json({ ok: false, error: "E-posta gönderilemedi" }, { status: 502 });
+  }
 
   return Response.json({ ok: true, sent: true });
 }

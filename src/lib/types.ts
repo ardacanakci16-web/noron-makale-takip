@@ -23,6 +23,7 @@ export type Profile = { id: string; email: string; full_name: string };
 
 export type Article = {
   id: string;
+  doc_code?: string | null;
   title: string;
   abstract: string;
   owner_id: string;
@@ -50,6 +51,7 @@ export type ArticleFile = {
   path: string;
   file_name: string;
   uploaded_by: string;
+  version?: number;
   created_at: string;
 };
 
@@ -63,11 +65,42 @@ export type ArticleEvent = {
 };
 
 export type Assignment = {
-  article_id: string;
-  reviewer_id: string;
+  article_id?: string;
+  reviewer_id: string | null;
+  reviewer_label?: string;
   decision: "approve" | "revision" | null;
   note: string | null;
   decided_at: string | null;
+};
+
+export type UploadChecklistRecord = {
+  id: number;
+  article_id: string;
+  user_id: string;
+  status: Status;
+  items: string[];
+  created_at: string;
+};
+
+export type SubmissionChecklistRecord = {
+  id: number;
+  article_id: string;
+  user_id: string;
+  items: Record<string, boolean>;
+  journal_name: string | null;
+  created_at: string;
+};
+
+export type AuditLog = {
+  id: number;
+  actor_id: string | null;
+  actor_email: string | null;
+  entity_type: string;
+  entity_id: string | null;
+  action: string;
+  summary: string;
+  details: Record<string, unknown> | null;
+  created_at: string;
 };
 
 export type Notification = {
