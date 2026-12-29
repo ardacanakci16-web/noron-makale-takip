@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { Alert, Button, Card, Spinner, StatusBadge, useNow } from "@/components/ui";
+import { Alert, Button, Card, LinkifiedText, Spinner, StatusBadge, useNow } from "@/components/ui";
 import { ActionPanel } from "@/components/ActionPanel";
 import { CHECKLIST, FILE_KIND_LABELS, STATUS_INFO, UPLOAD_CHECKLIST, fmtDate, remaining, safeHttpUrl } from "@/lib/constants";
 import { sb } from "@/lib/supabase";
@@ -159,7 +159,7 @@ export default function ArticlePage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] print:block">
         <div className="min-w-0 space-y-6">
           <Card title="Abstract">
-            <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{article.abstract}</p>
+            <LinkifiedText text={article.abstract} className="text-sm leading-relaxed text-slate-700" />
           </Card>
 
           <Card title="Dosyalar (Sürüm Kontrollü)">
@@ -219,7 +219,7 @@ export default function ArticlePage() {
                         {r.decision === "approve" ? "Onayladı" : r.decision === "revision" ? "Revizyon istedi" : "Dönüş yapmadı"}
                       </span>
                     </div>
-                    {r.note && <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{r.note}</p>}
+                    {r.note && <LinkifiedText text={r.note} className="mt-2 text-sm text-slate-600" />}
                     {r.decided_at && <p className="mt-1 text-xs text-slate-400">{fmtDate(r.decided_at)}</p>}
                   </li>
                 ))}
@@ -265,11 +265,11 @@ export default function ArticlePage() {
           )}
 
           <Card title="Süreç geçmişi">
-            <ol className="relative space-y-5 border-l border-slate-200 pl-5">
+            <ol className="relative min-w-0 space-y-5 border-l border-slate-200 pl-5">
               {events.map((e) => (
-                <li key={e.id} className="relative">
+                <li key={e.id} className="relative min-w-0">
                   <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full bg-indigo-500 ring-4 ring-surface" />
-                  <div className="text-sm font-medium text-slate-800">{e.action}</div>
+                  <div className="text-sm font-medium text-slate-800 [overflow-wrap:anywhere]">{e.action}</div>
                   <div className="text-xs text-slate-500">
                     {fmtDate(e.created_at)}
                     {isReviewerOnly || (e.action.toLocaleLowerCase("tr").includes("hakem") && !showReviewerNames)
@@ -277,7 +277,10 @@ export default function ArticlePage() {
                       : ` · ${name(e.actor_id)}`}
                   </div>
                   {e.note && (
-                    <p className="mt-1.5 whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{e.note}</p>
+                    <LinkifiedText
+                      text={e.note}
+                      className="mt-1.5 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700"
+                    />
                   )}
                 </li>
               ))}
@@ -285,7 +288,7 @@ export default function ArticlePage() {
           </Card>
         </div>
 
-        <div className="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto lg:pr-1 print:hidden">
+        <div className="min-w-0 lg:sticky lg:top-20 lg:self-start print:hidden">
           <ActionPanel data={data} isAuthor={isAuthor} reload={reload} now={now} />
         </div>
       </div>

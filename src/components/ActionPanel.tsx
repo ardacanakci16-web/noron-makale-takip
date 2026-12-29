@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { AuthorsEditor, slotsFromAuthors, slotsToRows, usePeople, type AuthorSlot } from "./AuthorsEditor";
-import { Alert, Button, Card, Field, FileInput, MultiFileInput, inputCls } from "./ui";
+import { Alert, Button, Card, Field, FileInput, LinkifiedText, MultiFileInput, inputCls } from "./ui";
 import { JournalFields, journalError, journalFromArticle, journalRpcArgs, type Journal } from "./JournalFields";
 import { UploadChecklist, checkedKeys, checklistDone, type Checks } from "./UploadChecklist";
 import { CHECKLIST, STATUS_INFO, fmtDate, remaining } from "@/lib/constants";
@@ -256,7 +256,7 @@ function ReviewerActions({ data, reload, now }: Props) {
         <p className="text-sm text-slate-700">
           Kararınız: <strong>{mine.decision === "approve" ? "Onay" : "Revizyon"}</strong> ({fmtDate(mine.decided_at)})
         </p>
-        {mine.note && <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{mine.note}</p>}
+        {mine.note && <LinkifiedText text={mine.note} className="mt-2 text-sm text-slate-600" />}
       </Card>
     );
   }

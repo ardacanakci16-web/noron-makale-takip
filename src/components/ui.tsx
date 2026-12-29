@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { STATUS_INFO, TONE_CLASSES } from "@/lib/constants";
+import { STATUS_INFO, TONE_CLASSES, safeHttpUrl } from "@/lib/constants";
 import type { Status } from "@/lib/types";
 
 export function StatusBadge({ status }: { status: Status }) {
@@ -17,7 +17,7 @@ export function StatusBadge({ status }: { status: Status }) {
 
 export function Card({ title, children, actions }: { title?: React.ReactNode; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section className="min-w-0 rounded-xl border border-slate-200 bg-surface shadow-sm">
+    <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-sm">
       {title && (
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
           <h2 className="min-w-0 text-sm font-semibold text-slate-800">{title}</h2>
@@ -166,6 +166,36 @@ export function MultiFileInput({
         </ul>
       )}
     </div>
+  );
+}
+
+/** Uzun bağlantıları taşmadan satır kırar ve güvenli http(s) linkleri tıklanabilir yapar */
+export function LinkifiedText({ text, className = "" }: { text: string; className?: string }) {
+  const parts = text.split(/(https?:\/\/[^\s<>"'`]+)/gi);
+  return (
+    <p className={`whitespace-pre-line [overflow-wrap:anywhere] ${className}`}>
+      {parts.map((part, i) => {
+        if (!/^https?:\/\//i.test(part)) return <span key={i}>{part}</span>;
+        const match = part.match(/^(.*?)([.,;:!?)\]]*)$/);
+        const rawUrl = match?.[1] ?? part;
+        const trail = match?.[2] ?? "";
+        const href = safeHttpUrl(rawUrl);
+        if (!href) return <span key={i}>{part}</span>;
+        return (
+          <span key={i}>
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="break-all text-indigo-700 underline hover:brightness-90"
+            >
+              {rawUrl}
+            </a>
+            {trail}
+          </span>
+        );
+      })}
+    </p>
   );
 }
 
