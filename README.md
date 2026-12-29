@@ -115,6 +115,7 @@ noron-makale-takip/
 │   ├── 006_liste_revizyon.sql   # Makale Listesi'ndeki kayıtları sorumlu yazara revizyona açma
 │   ├── 007_dergi_revizyon_tam_surec.sql # dergi revizyonu sonrası 1. Editör → 2. Editör → 3 hakem süreci
 │   ├── 008_guvenlik_ve_iso9001.sql      # OWASP güvenlik sertleştirmesi ve ISO 9001 denetim izi / sürümleme
+│   ├── 009_yazar_dosya_yonetimi.sql     # yazar dosya geri çekme ve değiştirme
 │   ├── roles.example.sql       # başlangıç rolleri şablonu
 │   └── data.example.sql        # yazar bilgileri / makale listesi şablonu
 ├── KURULUM.md

@@ -11,6 +11,7 @@ type Invite = { email: string; role: Role; created_at: string };
 
 const ENTITY_LABELS: Record<string, string> = {
   article: "Makale",
+  article_file: "Dosya",
   user_role: "Rol",
   role_invite: "Rol Daveti",
   publication: "Makale Listesi",

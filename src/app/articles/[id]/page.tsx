@@ -7,8 +7,10 @@ import { useAuth } from "@/components/AuthProvider";
 import { Alert, Button, Card, LinkifiedText, Spinner, StatusBadge, useNow } from "@/components/ui";
 import { ActionPanel } from "@/components/ActionPanel";
 import { CHECKLIST, FILE_KIND_LABELS, STATUS_INFO, UPLOAD_CHECKLIST, fmtDate, remaining, safeHttpUrl } from "@/lib/constants";
-import { sb } from "@/lib/supabase";
-import type { ArticleData, Assignment, Profile, SubmissionChecklistRecord, UploadChecklistRecord } from "@/lib/types";
+import { errMsg, replaceAuthorFile, sb, withdrawAuthorFile } from "@/lib/supabase";
+import type { ArticleData, ArticleFile, Assignment, Profile, Status, SubmissionChecklistRecord, UploadChecklistRecord } from "@/lib/types";
+
+const AUTHOR_EDITABLE_STATUSES: Status[] = ["draft", "editor1_review", "editor_revision", "reviewer_revision", "rework", "journal_revision"];
 
 export default function ArticlePage() {
   const { id } = useParams<{ id: string }>();
@@ -16,6 +18,9 @@ export default function ArticlePage() {
   const [data, setData] = useState<ArticleData | null>(null);
   const [upChecks, setUpChecks] = useState<UploadChecklistRecord[]>([]);
   const [subChecks, setSubChecks] = useState<SubmissionChecklistRecord[]>([]);
+  const [fileBusy, setFileBusy] = useState<string | null>(null);
+  const [fileErr, setFileErr] = useState("");
+  const [fileOk, setFileOk] = useState("");
   const [notFound, setNotFound] = useState(false);
   const now = useNow();
 
@@ -95,6 +100,43 @@ export default function ArticlePage() {
 
   const showReviewerNames = isEditor;
   const isReviewerOnly = !isEditor && !isAuthor;
+  const canAuthorManageFiles = isAuthor && AUTHOR_EDITABLE_STATUSES.includes(article.status);
+
+  async function handleWithdrawFile(f: ArticleFile) {
+    if (!confirm(`"${f.file_name}" dosyası geri çekilecek. Emin misiniz?`)) return;
+    setFileBusy(f.id);
+    setFileErr("");
+    setFileOk("");
+    try {
+      await withdrawAuthorFile(f.id);
+      await reload();
+      setFileOk(`"${f.file_name}" geri çekildi.`);
+    } catch (e) {
+      setFileErr(errMsg(e));
+    } finally {
+      setFileBusy(null);
+    }
+  }
+
+  async function handleReplaceFile(f: ArticleFile, picked: File | null, existingTag: string | null) {
+    if (!picked) return;
+    setFileBusy(f.id);
+    setFileErr("");
+    setFileOk("");
+    try {
+      if (f.kind === "manuscript" && !picked.name.toLowerCase().endsWith(".pdf")) {
+        throw new Error("Makale dosyası PDF (.pdf) olmalıdır.");
+      }
+      const nextName = existingTag ? `[${existingTag}] ${picked.name}` : picked.name;
+      await replaceAuthorFile(article.id, f.id, f.kind as "manuscript" | "response", picked, nextName);
+      await reload();
+      setFileOk(`"${f.file_name}" yenisiyle değiştirildi.`);
+    } catch (e) {
+      setFileErr(errMsg(e));
+    } finally {
+      setFileBusy(null);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -163,6 +205,16 @@ export default function ArticlePage() {
           </Card>
 
           <Card title="Dosyalar (Sürüm Kontrollü)">
+            {fileErr && (
+              <div className="mb-3">
+                <Alert>{fileErr}</Alert>
+              </div>
+            )}
+            {fileOk && (
+              <div className="mb-3">
+                <Alert kind="success">{fileOk}</Alert>
+              </div>
+            )}
             {files.length === 0 ? (
               <p className="text-sm text-slate-500">Henüz dosya yok.</p>
             ) : (
@@ -173,8 +225,10 @@ export default function ArticlePage() {
                     const tagMatch = f.file_name.match(/^\[([^\]]+)\]\s+(.+)$/);
                     const fileTag = tagMatch?.[1] ?? null;
                     const displayFileName = tagMatch?.[2] ?? f.file_name;
+                    const canManage = canAuthorManageFiles && (f.kind === "manuscript" || f.kind === "response");
+                    const busyThis = fileBusy === f.id;
                     return (
-                      <li key={f.id} className="flex items-center gap-3 py-2.5">
+                      <li key={f.id} className="flex flex-wrap items-center gap-3 py-2.5">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-[10px] font-semibold uppercase text-slate-600">
                           {displayFileName.split(".").pop()?.slice(0, 4)}
                         </span>
@@ -207,6 +261,36 @@ export default function ArticlePage() {
                             · {f.kind === "reviewer_file" && !showReviewerNames ? "Hakem" : name(f.uploaded_by)} · {fmtDate(f.created_at)}
                           </div>
                         </div>
+                        {canManage && (
+                          <div className="flex shrink-0 items-center gap-2 print:hidden">
+                            <label
+                              className={`rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset ring-slate-300 ${
+                                busyThis ? "cursor-wait opacity-50" : "cursor-pointer text-slate-700 hover:bg-slate-100"
+                              }`}
+                            >
+                              {busyThis ? "İşleniyor…" : "Değiştir"}
+                              <input
+                                type="file"
+                                disabled={!!fileBusy}
+                                accept={f.kind === "manuscript" ? "application/pdf,.pdf" : undefined}
+                                className="hidden"
+                                onChange={(e) => {
+                                  const next = e.target.files?.[0] ?? null;
+                                  e.target.value = "";
+                                  handleReplaceFile(f, next, fileTag);
+                                }}
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              disabled={!!fileBusy}
+                              onClick={() => handleWithdrawFile(f)}
+                              className="rounded-md px-2.5 py-1 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-50 disabled:opacity-50"
+                            >
+                              Geri çek
+                            </button>
+                          </div>
+                        )}
                       </li>
                     );
                   })}

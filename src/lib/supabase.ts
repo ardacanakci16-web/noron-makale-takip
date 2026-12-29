@@ -38,6 +38,48 @@ export async function uploadArticleFile(articleId: string, kind: string, file: F
   if (error) throw error;
 }
 
+/** Yazarın yüklediği dosyayı geri çeker ve Storage'dan temizler */
+export async function withdrawAuthorFile(fileId: string) {
+  const { data: oldPath, error } = await sb().rpc("delete_author_file", { p_file_id: fileId });
+  if (error) throw error;
+  if (oldPath) {
+    await sb().storage.from("articles").remove([String(oldPath)]).catch(() => {});
+  }
+}
+
+/** Yazarın yüklediği dosyayı yenisiyle atomik olarak değiştirir ve eski dosyayı temizler */
+export async function replaceAuthorFile(
+  articleId: string,
+  oldFileId: string,
+  kind: "manuscript" | "response",
+  newFile: File,
+  displayName?: string,
+) {
+  const rawExt = newFile.name.includes(".") ? newFile.name.split(".").pop()!.toLowerCase() : "";
+  const ext = rawExt.replace(/[^a-z0-9]/g, "") || "bin";
+  const newPath = `${articleId}/${kind}-${crypto.randomUUID()}.${ext}`;
+  const { error: upErr } = await sb().storage.from("articles").upload(newPath, newFile, {
+    contentType: newFile.type || undefined,
+  });
+  if (upErr) throw upErr;
+
+  const rawName = (displayName || newFile.name).trim();
+  const safeName = rawName.length <= 255 ? rawName : `${rawName.slice(0, 240)}...${ext}`;
+  const { data: oldPath, error } = await sb().rpc("replace_author_file", {
+    p_old_file_id: oldFileId,
+    p_new_path: newPath,
+    p_new_name: safeName,
+  });
+  if (error) {
+    // RPC başarısız olduysa yeni yüklenen sahipsiz dosyayı temizle
+    await sb().storage.from("articles").remove([newPath]).catch(() => {});
+    throw error;
+  }
+  if (oldPath) {
+    await sb().storage.from("articles").remove([String(oldPath)]).catch(() => {});
+  }
+}
+
 /** Storage'daki makale klasörünü tamamen siler (Birincil Editör) */
 export async function removeArticleFolder(articleId: string) {
   const { data, error } = await sb().storage.from("articles").list(articleId, { limit: 1000 });
