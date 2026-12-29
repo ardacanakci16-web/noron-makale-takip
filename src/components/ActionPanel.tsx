@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { AuthorsEditor, slotsFromAuthors, slotsToRows, usePeople, type AuthorSlot } from "./AuthorsEditor";
-import { Alert, Button, Card, Field, FileInput, inputCls } from "./ui";
+import { Alert, Button, Card, Field, FileInput, MultiFileInput, inputCls } from "./ui";
 import { JournalFields, journalError, journalFromArticle, journalRpcArgs, type Journal } from "./JournalFields";
 import { UploadChecklist, checkedKeys, checklistDone, type Checks } from "./UploadChecklist";
 import { CHECKLIST, STATUS_INFO, fmtDate, remaining } from "@/lib/constants";
@@ -98,7 +98,7 @@ function AuthorActions({ data, reload }: Props) {
   const s = article.status;
   const { busy, error, ok, run } = useRunner(reload);
   const [pdf, setPdf] = useState<File | null>(null);
-  const [resp, setResp] = useState<File | null>(null);
+  const [extraFiles, setExtraFiles] = useState<File[]>([]);
   const [note, setNote] = useState("");
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [journal, setJournal] = useState(article.journal_name ?? "");
@@ -118,7 +118,7 @@ function AuthorActions({ data, reload }: Props) {
     const pdfRequired = !(isDraft && hasManuscript);
     return (
       <Card title={titles[s]}>
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {s === "journal_revision" ? (
             <Alert kind="info">
               Dergi revizyonu notlarını, dergi şablonunu ve hakem dosyalarını <strong>Süreç geçmişi</strong> ve{" "}
@@ -131,6 +131,7 @@ function AuthorActions({ data, reload }: Props) {
             </Alert>
           ) : null}
           <Field
+            asDiv
             label={
               s === "journal_revision"
                 ? "Güncel revize edilmiş PDF"
@@ -142,8 +143,12 @@ function AuthorActions({ data, reload }: Props) {
             <FileInput file={pdf} onChange={setPdf} accept="application/pdf,.pdf" />
           </Field>
           {s === "journal_revision" && (
-            <Field label="Yanıt mektubu / revizyon tablosu (isteğe bağlı)">
-              <FileInput file={resp} onChange={setResp} />
+            <Field
+              asDiv
+              label="Yanıt mektubu ve ek revizyon dosyaları (isteğe bağlı)"
+              hint="Yanıt mektubu, işaretli kopya, güncellenmiş şekiller, ek tablolar veya ZIP gibi birden fazla dosya yükleyebilirsiniz."
+            >
+              <MultiFileInput files={extraFiles} setFiles={setExtraFiles} buttonLabel="Dosya ekle (çoklu)" />
             </Field>
           )}
           {!isDraft && (
@@ -168,11 +173,11 @@ function AuthorActions({ data, reload }: Props) {
                   if (pdfRequired && !pdf) throw new Error("Güncel PDF dosyasını yükleyin.");
                   if (pdf && !pdf.name.toLowerCase().endsWith(".pdf")) throw new Error("Makale dosyası PDF olmalıdır.");
                   if (pdf) await uploadArticleFile(article.id, "manuscript", pdf);
-                  if (resp) await uploadArticleFile(article.id, "response", resp);
+                  for (const f of extraFiles) await uploadArticleFile(article.id, "response", f);
                   await rpc("author_submit", { p_article: article.id, p_note: note || null, p_checklist: checkedKeys(upChecks) });
                   setUpChecks({});
                   setPdf(null);
-                  setResp(null);
+                  setExtraFiles([]);
                   setNote("");
                 },
                 s === "journal_revision" ? "Dergi revizyonu Birincil Editör onayına gönderildi." : "Gönderildi.",
@@ -279,7 +284,7 @@ function ReviewerActions({ data, reload, now }: Props) {
         <Field label="Değerlendirme notu" hint="Revizyon isterseniz zorunludur. Diğer hakemler notunuzu görmez.">
           <textarea className={`${inputCls} min-h-28`} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        <Field label="Dosya (isteğe bağlı)">
+        <Field label="Dosya (isteğe bağlı)" asDiv>
           <FileInput file={file} onChange={setFile} />
         </Field>
         {error && <Alert>{error}</Alert>}
@@ -341,7 +346,7 @@ function EditorDecision({ data, reload }: Props) {
         <Field label="Not" hint="Revizyon isterseniz zorunludur; yazara iletilir.">
           <textarea className={`${inputCls} min-h-24`} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        <Field label="Dosya (isteğe bağlı)">
+        <Field label="Dosya (isteğe bağlı)" asDiv>
           <FileInput file={file} onChange={setFile} />
         </Field>
         {error && <Alert>{error}</Alert>}
@@ -483,37 +488,6 @@ function PrimaryStatus({ data, reload }: Props) {
   );
 }
 
-function MultiFile({ files, setFiles }: { files: File[]; setFiles: (f: File[]) => void }) {
-  return (
-    <div className="space-y-2">
-      <label className="inline-block cursor-pointer rounded-lg bg-surface px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
-        Dosya ekle
-        <input
-          type="file"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            setFiles([...files, ...Array.from(e.target.files ?? [])]);
-            e.target.value = "";
-          }}
-        />
-      </label>
-      {files.length > 0 && (
-        <ul className="space-y-1 text-sm text-slate-600">
-          {files.map((f, i) => (
-            <li key={i} className="flex items-center justify-between gap-2">
-              <span className="truncate">{f.name}</span>
-              <button className="text-xs text-rose-700" onClick={() => setFiles(files.filter((_, j) => j !== i))}>
-                kaldır
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 function JournalRevisionCard({ data, reload }: Props) {
   const { article } = data;
   const { busy, error, run } = useRunner(reload);
@@ -524,14 +498,14 @@ function JournalRevisionCard({ data, reload }: Props) {
   const [note, setNote] = useState("");
 
   return (
-    <div id="dergi-revizyonu">
+    <div id="dergi-revizyonu" className="min-w-0">
       <Card title="Dergi Revizyonu (Yazara İlet)">
-        <div className="space-y-4">
-          <p className="text-sm text-slate-600">
+        <div className="min-w-0 space-y-3.5">
+          <p className="text-xs leading-relaxed text-slate-600">
             Dergiden istenen revizyonları ve dergi şablonunu yazara ileterek makaleyi yeniden düzenlemeye açın. Yazar
             düzenlemeyi tamamladığında makale yeniden Birincil Editör → İkincil Editör → 3 iç hakem onayından geçer.
           </p>
-          <Field label="Revizyon türü">
+          <Field label="Revizyon türü" asDiv>
             <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-slate-100 p-1">
               {(
                 [
@@ -553,18 +527,18 @@ function JournalRevisionCard({ data, reload }: Props) {
               ))}
             </div>
           </Field>
-          <Field label="Dergi şablonu (isteğe bağlı)" hint="Yazara gönderilecek dergi şablonu, yanıt mektubu şablonu vb.">
-            <MultiFile files={templates} setFiles={setTemplates} />
+          <Field label="Dergi şablonu (isteğe bağlı)" hint="Yazara gönderilecek dergi şablonu, yanıt mektubu şablonu vb." asDiv>
+            <MultiFileInput files={templates} setFiles={setTemplates} />
           </Field>
-          <Field label="Dergi hakem / revizyon dosyaları (isteğe bağlı)">
-            <MultiFile files={files} setFiles={setFiles} />
+          <Field label="Dergi hakem / revizyon dosyaları (isteğe bağlı)" asDiv>
+            <MultiFileInput files={files} setFiles={setFiles} />
           </Field>
           <Field label="Revizyon son tarihi (isteğe bağlı)">
             <input type="datetime-local" className={inputCls} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
           </Field>
           <Field label="Dergi revizyonu notu / istenen değişiklikler">
             <textarea
-              className={`${inputCls} min-h-24`}
+              className={`${inputCls} min-h-20`}
               placeholder="Derginin istediği düzeltmeleri veya hakem yorumlarını yazın..."
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -628,7 +602,7 @@ function JournalRevisionApproval({ data, reload }: Props) {
           <Field label="Not" hint="Ek düzeltme isterseniz zorunludur; yazara iletilir.">
             <textarea className={`${inputCls} min-h-24`} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <Field label="Ek dosya (isteğe bağlı)">
+          <Field label="Ek dosya (isteğe bağlı)" asDiv>
             <FileInput file={file} onChange={setFile} />
           </Field>
           <Field label="Yeni son tarih (tekrar revizyon istenirse, isteğe bağlı)">
@@ -666,8 +640,8 @@ function JournalRejection({ data, reload }: Props) {
   return (
     <Card title="Dergiden red geldi">
       <div className="space-y-4">
-        <Field label="Hakem / dergi dosyaları (isteğe bağlı)">
-          <MultiFile files={files} setFiles={setFiles} />
+        <Field label="Hakem / dergi dosyaları (isteğe bağlı)" asDiv>
+          <MultiFileInput files={files} setFiles={setFiles} />
         </Field>
         <Field label="Yazara not">
           <textarea className={`${inputCls} min-h-20`} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -719,8 +693,8 @@ function AfterRejection({ data, reload }: Props) {
   return (
     <Card title="Red sonrası karar">
       <div className="space-y-4">
-        <Field label="Dosyalar (isteğe bağlı)">
-          <MultiFile files={files} setFiles={setFiles} />
+        <Field label="Dosyalar (isteğe bağlı)" asDiv>
+          <MultiFileInput files={files} setFiles={setFiles} />
         </Field>
         <Field label="Not">
           <textarea className={`${inputCls} min-h-20`} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -755,8 +729,8 @@ function ShareWithAuthor({ data, reload }: Props) {
 
   return (
     <Card title="Yazara dosya / not ilet">
-      <div className="space-y-4">
-        <MultiFile files={files} setFiles={setFiles} />
+      <div className="min-w-0 space-y-4">
+        <MultiFileInput files={files} setFiles={setFiles} />
         <textarea className={`${inputCls} min-h-20`} placeholder="Not" value={note} onChange={(e) => setNote(e.target.value)} />
         {error && <Alert>{error}</Alert>}
         {ok && <Alert kind="success">{ok}</Alert>}
@@ -801,6 +775,7 @@ function EditArticle({ data, reload }: Props) {
   const [abstract, setAbstract] = useState(article.abstract);
   const [slots, setSlots] = useState<AuthorSlot[]>(() => slotsFromAuthors(authors));
   const [pdf, setPdf] = useState<File | null>(null);
+  const [extraFiles, setExtraFiles] = useState<File[]>([]);
   const [journal, setJournal] = useState<Journal>(() => journalFromArticle(article));
 
   function start() {
@@ -809,6 +784,7 @@ function EditArticle({ data, reload }: Props) {
     setAbstract(article.abstract);
     setSlots(slotsFromAuthors(authors));
     setPdf(null);
+    setExtraFiles([]);
     setOpen(true);
   }
 
@@ -817,14 +793,16 @@ function EditArticle({ data, reload }: Props) {
       <div className="space-y-2">
         {ok && <Alert kind="success">{ok}</Alert>}
         <Button variant="secondary" className="w-full" onClick={start}>
-          Makaleyi düzenle (başlık, abstract, yazarlar, dergi, PDF)
+          {article.status === "journal_revision"
+            ? "Makaleyi düzenle (bilgiler, PDF ve çoklu ek dosya)"
+            : "Makaleyi düzenle (başlık, abstract, yazarlar, dergi, PDF)"}
         </Button>
       </div>
     );
 
   return (
     <Card title="Makaleyi düzenle">
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         {article.status === "editor1_review" && (
           <Alert kind="info">Birincil Editör onaylayana kadar düzenleyebilirsiniz. Değişiklik editöre bildirilir.</Alert>
         )}
@@ -836,15 +814,24 @@ function EditArticle({ data, reload }: Props) {
         </Field>
         <div>
           <div className="mb-2 text-sm font-medium text-slate-700">Yazarlar</div>
-          <AuthorsEditor slots={slots} setSlots={setSlots} people={people} meId={user?.id} />
+          <AuthorsEditor slots={slots} setSlots={setSlots} people={people} meId={user?.id} compact />
         </div>
         <div>
           <div className="mb-2 text-sm font-medium text-slate-700">Hedef dergi</div>
           <JournalFields value={journal} onChange={setJournal} />
         </div>
-        <Field label="Yeni PDF (isteğe bağlı)">
+        <Field label="Yeni PDF (isteğe bağlı)" asDiv>
           <FileInput file={pdf} onChange={setPdf} accept="application/pdf,.pdf" />
         </Field>
+        {article.status === "journal_revision" && (
+          <Field
+            asDiv
+            label="Ek revizyon / yanıt dosyaları (isteğe bağlı)"
+            hint="Yanıt mektubu, işaretli kopya, şekiller, tablolar veya ZIP gibi birden fazla dosya yükleyebilirsiniz."
+          >
+            <MultiFileInput files={extraFiles} setFiles={setExtraFiles} buttonLabel="Dosya ekle (çoklu)" />
+          </Field>
+        )}
         {error && <Alert>{error}</Alert>}
         <div className="flex gap-3">
           <Button
@@ -860,14 +847,16 @@ function EditArticle({ data, reload }: Props) {
                   if (jErr) throw new Error(jErr);
                   if (pdf && !pdf.name.toLowerCase().endsWith(".pdf")) throw new Error("Makale dosyası PDF olmalıdır.");
                   if (pdf) await uploadArticleFile(article.id, "manuscript", pdf);
+                  for (const f of extraFiles) await uploadArticleFile(article.id, "response", f);
                   await rpc("update_article", {
                     p_article: article.id,
                     p_title: title,
                     p_abstract: abstract,
                     p_authors: rows,
-                    p_pdf_changed: !!pdf,
+                    p_pdf_changed: !!pdf || extraFiles.length > 0,
                   });
                   await rpc("set_article_journal", journalRpcArgs(article.id, journal));
+                  setExtraFiles([]);
                   setOpen(false);
                 },
                 "Makale güncellendi.",

@@ -60,11 +60,13 @@ export function AuthorsEditor({
   setSlots,
   people,
   meId,
+  compact,
 }: {
   slots: AuthorSlot[];
   setSlots: React.Dispatch<React.SetStateAction<AuthorSlot[]>>;
   people: Profile[];
   meId?: string;
+  compact?: boolean;
 }) {
   const setSlot = (i: number, patch: Partial<AuthorSlot>) =>
     setSlots((a) => a.map((s, j) => (j === i ? { ...s, ...patch } : s)));
@@ -79,10 +81,32 @@ export function AuthorsEditor({
   const remove = (i: number) => setSlots((a) => (a.length > 1 ? a.filter((_, j) => j !== i) : a));
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {slots.map((s, i) => (
-        <div key={s.key} className="grid gap-3 sm:grid-cols-[80px_170px_1fr_auto] sm:items-center">
-          <span className="text-sm font-medium text-slate-700">{i + 1}. yazar</span>
+        <div
+          key={s.key}
+          className={
+            compact
+              ? "space-y-2 rounded-lg border border-slate-200 p-2.5"
+              : "grid gap-3 sm:grid-cols-[80px_170px_minmax(0,1fr)_auto] sm:items-center"
+          }
+        >
+          <div className={compact ? "flex items-center justify-between gap-2" : "contents"}>
+            <span className="text-sm font-medium text-slate-700">{i + 1}. yazar</span>
+            {compact && (
+              <div className="flex gap-1">
+                <IconBtn label="Yukarı taşı" disabled={i === 0} onClick={() => move(i, -1)}>
+                  ↑
+                </IconBtn>
+                <IconBtn label="Aşağı taşı" disabled={i === slots.length - 1} onClick={() => move(i, 1)}>
+                  ↓
+                </IconBtn>
+                <IconBtn label="Yazarı çıkar" disabled={slots.length === 1} onClick={() => remove(i)} danger>
+                  ✕
+                </IconBtn>
+              </div>
+            )}
+          </div>
           <select className={inputCls} value={s.mode} onChange={(e) => setSlot(i, { mode: e.target.value as AuthorSlot["mode"] })}>
             <option value="user">Sistemde kayıtlı</option>
             <option value="external">Kayıtlı değil</option>
@@ -99,17 +123,19 @@ export function AuthorsEditor({
           ) : (
             <input className={inputCls} placeholder="Ad Soyad" value={s.name} onChange={(e) => setSlot(i, { name: e.target.value })} />
           )}
-          <div className="flex gap-1">
-            <IconBtn label="Yukarı taşı" disabled={i === 0} onClick={() => move(i, -1)}>
-              ↑
-            </IconBtn>
-            <IconBtn label="Aşağı taşı" disabled={i === slots.length - 1} onClick={() => move(i, 1)}>
-              ↓
-            </IconBtn>
-            <IconBtn label="Yazarı çıkar" disabled={slots.length === 1} onClick={() => remove(i)} danger>
-              ✕
-            </IconBtn>
-          </div>
+          {!compact && (
+            <div className="flex gap-1">
+              <IconBtn label="Yukarı taşı" disabled={i === 0} onClick={() => move(i, -1)}>
+                ↑
+              </IconBtn>
+              <IconBtn label="Aşağı taşı" disabled={i === slots.length - 1} onClick={() => move(i, 1)}>
+                ↓
+              </IconBtn>
+              <IconBtn label="Yazarı çıkar" disabled={slots.length === 1} onClick={() => remove(i)} danger>
+                ✕
+              </IconBtn>
+            </div>
+          )}
         </div>
       ))}
       <Button type="button" variant="secondary" onClick={() => setSlots((a) => [...a, newSlot()])}>

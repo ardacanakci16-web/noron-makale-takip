@@ -17,14 +17,14 @@ export function StatusBadge({ status }: { status: Status }) {
 
 export function Card({ title, children, actions }: { title?: React.ReactNode; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-surface shadow-sm">
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-surface shadow-sm">
       {title && (
-        <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
-          <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
+          <h2 className="min-w-0 text-sm font-semibold text-slate-800">{title}</h2>
           {actions}
         </header>
       )}
-      <div className="p-5">{children}</div>
+      <div className="min-w-0 p-5">{children}</div>
     </section>
   );
 }
@@ -55,15 +55,26 @@ export function Button({ variant = "primary", busy, className = "", children, di
 }
 
 export const inputCls =
-  "w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm text-slate-900 shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200";
+  "w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm text-slate-900 shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200";
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+export function Field({
+  label,
+  hint,
+  asDiv,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  asDiv?: boolean;
+  children: React.ReactNode;
+}) {
+  const Tag = asDiv ? "div" : "label";
   return (
-    <label className="block space-y-1.5">
-      <span className="text-sm font-medium text-slate-700">{label}</span>
+    <Tag className="block min-w-0 space-y-1.5">
+      <span className="block text-sm font-medium text-slate-700">{label}</span>
       {children}
       {hint && <span className="block text-xs text-slate-500">{hint}</span>}
-    </label>
+    </Tag>
   );
 }
 
@@ -86,8 +97,8 @@ export function Spinner() {
 
 export function FileInput({ onChange, accept, file }: { onChange: (f: File | null) => void; accept?: string; file: File | null }) {
   return (
-    <div className="flex items-center gap-3">
-      <label className="cursor-pointer rounded-lg bg-surface px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
+    <div className="flex min-w-0 items-center gap-3">
+      <label className="shrink-0 cursor-pointer rounded-lg bg-surface px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
         Dosya seç
         <input
           type="file"
@@ -99,7 +110,61 @@ export function FileInput({ onChange, accept, file }: { onChange: (f: File | nul
           }}
         />
       </label>
-      <span className="truncate text-sm text-slate-500">{file ? file.name : "Dosya seçilmedi"}</span>
+      <span className="min-w-0 flex-1 truncate text-sm text-slate-500" title={file?.name}>
+        {file ? file.name : "Dosya seçilmedi"}
+      </span>
+    </div>
+  );
+}
+
+export function MultiFileInput({
+  files,
+  setFiles,
+  accept,
+  buttonLabel = "Dosya ekle",
+}: {
+  files: File[];
+  setFiles: (f: File[]) => void;
+  accept?: string;
+  buttonLabel?: string;
+}) {
+  return (
+    <div className="min-w-0 space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="inline-block shrink-0 cursor-pointer rounded-lg bg-surface px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
+          {buttonLabel}
+          <input
+            type="file"
+            multiple
+            accept={accept}
+            className="hidden"
+            onChange={(e) => {
+              const added = Array.from(e.target.files ?? []);
+              if (added.length) setFiles([...files, ...added]);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        {files.length > 0 && <span className="text-xs text-slate-500">{files.length} dosya seçildi</span>}
+      </div>
+      {files.length > 0 && (
+        <ul className="max-h-36 space-y-1 overflow-y-auto text-sm text-slate-600">
+          {files.map((f, i) => (
+            <li key={`${f.name}-${i}`} className="flex min-w-0 items-center justify-between gap-2 rounded-md bg-slate-50 px-2.5 py-1.5">
+              <span className="min-w-0 flex-1 truncate text-xs text-slate-700" title={f.name}>
+                {f.name}
+              </span>
+              <button
+                type="button"
+                className="shrink-0 text-xs font-medium text-rose-700 hover:underline"
+                onClick={() => setFiles(files.filter((_, j) => j !== i))}
+              >
+                kaldır
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

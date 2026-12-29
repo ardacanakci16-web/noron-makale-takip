@@ -110,14 +110,14 @@ export default function ArticlePage() {
           )}
         </div>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-3xl">
+          <div className="min-w-0 max-w-3xl">
             {article.doc_code && (
               <div className="mb-1.5 inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200">
                 Doküman Kodu: {article.doc_code}
               </div>
             )}
-            <h1 className="text-2xl font-semibold leading-snug text-slate-900">{article.title}</h1>
-            <p className="mt-2 text-sm text-slate-600">
+            <h1 className="text-2xl font-semibold leading-snug text-slate-900 [overflow-wrap:anywhere]">{article.title}</h1>
+            <p className="mt-2 text-sm text-slate-600 [overflow-wrap:anywhere]">
               {authors.map((a) => `${a.position}. ${a.name}`).join(" · ")}
             </p>
           </div>
@@ -156,8 +156,8 @@ export default function ArticlePage() {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_380px] print:block">
-        <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] print:block">
+        <div className="min-w-0 space-y-6">
           <Card title="Abstract">
             <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{article.abstract}</p>
           </Card>
@@ -285,7 +285,7 @@ export default function ArticlePage() {
           </Card>
         </div>
 
-        <div className="lg:sticky lg:top-24 lg:self-start print:hidden">
+        <div className="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto lg:pr-1 print:hidden">
           <ActionPanel data={data} isAuthor={isAuthor} reload={reload} now={now} />
         </div>
       </div>

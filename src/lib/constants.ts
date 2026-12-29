@@ -96,7 +96,7 @@ export const FILE_KIND_LABELS: Record<ArticleFile["kind"], string> = {
   reviewer_file: "Hakem dosyası",
   journal_file: "Dergi hakem/revize dosyası",
   journal_template: "Dergi şablonu",
-  response: "Yanıt mektubu",
+  response: "Yanıt / revizyon dosyası",
 };
 
 export function fmtDate(iso: string | null | undefined) {

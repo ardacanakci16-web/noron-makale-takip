@@ -20,7 +20,8 @@ export function errMsg(e: unknown): string {
 
 /** Dosyayı storage'a yükler ve article_files tablosuna kaydeder. */
 export async function uploadArticleFile(articleId: string, kind: string, file: File) {
-  const ext = file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "bin";
+  const rawExt = file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "";
+  const ext = rawExt.replace(/[^a-z0-9]/g, "") || "bin";
   const path = `${articleId}/${kind}-${crypto.randomUUID()}.${ext}`;
   const { error: upErr } = await sb().storage.from("articles").upload(path, file, {
     contentType: file.type || undefined,

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { RecordManager, type FieldDef } from "@/components/RecordManager";
-import { Alert, Button, Card, Field, inputCls } from "@/components/ui";
+import { Alert, Button, Field, MultiFileInput, inputCls } from "@/components/ui";
 import { PUB_STATUSES, QUARTILES, TONE_CLASSES } from "@/lib/constants";
 import { errMsg, sb, uploadArticleFile } from "@/lib/supabase";
 import type { Profile, Publication } from "@/lib/types";
@@ -41,7 +41,7 @@ const FIELDS: FieldDef<Publication>[] = [
     key: "title",
     label: "Makale",
     required: true,
-    width: "w-[25%]",
+    width: "w-[22%]",
     cellClass: "font-medium text-slate-900",
     render: (r) =>
       r.article_id ? (
@@ -52,53 +52,22 @@ const FIELDS: FieldDef<Publication>[] = [
         r.title
       ),
   },
-  { key: "sent_date", label: "Tarih", type: "date", width: "w-[8.5%]", render: (r) => fmt(r.sent_date) },
-  { key: "journal", label: "Dergi", width: "w-[12%]" },
+  { key: "sent_date", label: "Tarih", type: "date", width: "w-[8%]", render: (r) => fmt(r.sent_date) },
+  { key: "journal", label: "Dergi", width: "w-[11.5%]" },
   { key: "author_name", label: "Sorumlu Yazar", width: "w-[9.5%]" },
   {
     key: "status",
     label: "Durum",
-    width: "w-[12.5%]",
+    width: "w-[12%]",
     type: "select",
     required: true,
     options: PUB_STATUSES.map((s) => s.label),
     render: (r) => <PubBadge status={r.status} />,
   },
-  { key: "note", label: "Açıklama", width: "w-[13%]" },
+  { key: "note", label: "Açıklama", width: "w-[12.5%]" },
   { key: "quartile", label: "Q", suggestions: QUARTILES, width: "w-[4.5%]" },
   { key: "indexes", label: "İndeks", placeholder: "SCIE, Scopus", width: "w-[8%]" },
 ];
-
-function MultiFilePicker({ files, setFiles }: { files: File[]; setFiles: (f: File[]) => void }) {
-  return (
-    <div className="space-y-2">
-      <label className="inline-block cursor-pointer rounded-lg bg-surface px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
-        Dosya ekle
-        <input
-          type="file"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            setFiles([...files, ...Array.from(e.target.files ?? [])]);
-            e.target.value = "";
-          }}
-        />
-      </label>
-      {files.length > 0 && (
-        <ul className="space-y-1 text-sm text-slate-600">
-          {files.map((f, i) => (
-            <li key={i} className="flex items-center justify-between gap-2">
-              <span className="truncate">{f.name}</span>
-              <button type="button" className="text-xs text-rose-700 hover:underline" onClick={() => setFiles(files.filter((_, j) => j !== i))}>
-                kaldır
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 export default function PublicationsPage() {
   const { isEditor, has } = useAuth();
@@ -124,6 +93,15 @@ export default function PublicationsPage() {
     })();
   }, [isPrimary]);
 
+  useEffect(() => {
+    if (!revTarget) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) setRevTarget(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [revTarget, busy]);
+
   function openRevisionModal(pub: Publication) {
     setFormErr("");
     setDoneBanner(null);
@@ -134,7 +112,6 @@ export default function PublicationsPage() {
     setFiles([]);
     setDeadline("");
     setNote("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function submitRevision() {
@@ -193,86 +170,120 @@ export default function PublicationsPage() {
       )}
 
       {isPrimary && revTarget && (
-        <Card title="Makale Listesinden Dergi Revizyonu Aç (Sorumlu Yazara İlet)">
-          <div className="space-y-4">
-            <div className="rounded-lg bg-slate-50 p-3 text-sm">
-              <div className="font-medium text-slate-900">{revTarget.title}</div>
-              <div className="mt-1 text-xs text-slate-500">
-                Dergi: {revTarget.journal || "—"} · Listedeki Sorumlu Yazar: {revTarget.author_name || "—"}
-              </div>
-            </div>
-
-            {!revTarget.article_id && (
-              <Field
-                label="Sisteme kayıtlı sorumlu yazar *"
-                hint="Bu makale sisteme sonradan eklendiği için revizyon erişimi verilecek yazar hesabını seçin. Yazar listede yoksa önce .edu.tr e-postasıyla kayıt olmalıdır."
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busy) setRevTarget(null);
+          }}
+        >
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-2xl">
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+              <h2 className="min-w-0 truncate text-sm font-semibold text-slate-900">
+                Dergi Revizyonu Aç (Sorumlu Yazara İlet)
+              </h2>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setRevTarget(null)}
+                aria-label="Kapat"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
               >
-                <select className={inputCls} value={authorId} onChange={(e) => setAuthorId(e.target.value)}>
-                  <option value="">Sorumlu yazar seçin…</option>
-                  {profiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.full_name ? `${p.full_name} (${p.email})` : p.email}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
+                ✕
+              </button>
+            </header>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Revizyon türü">
-                <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-slate-100 p-1">
-                  {(
-                    [
-                      { value: "", label: "Genel" },
-                      { value: "minor", label: "Minor" },
-                      { value: "major", label: "Major" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setRevType(opt.value)}
-                      className={`rounded-md py-1.5 text-xs font-medium ${
-                        revType === opt.value ? "bg-surface text-slate-900 shadow-sm" : "text-slate-600"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+            <div className="min-w-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+              <div className="rounded-lg bg-slate-50 p-3 text-sm">
+                <div className="font-medium text-slate-900 [overflow-wrap:anywhere]">{revTarget.title}</div>
+                <div className="mt-1 text-xs text-slate-500">
+                  Dergi: {revTarget.journal || "—"} · Listedeki Sorumlu Yazar: {revTarget.author_name || "—"}
                 </div>
+              </div>
+
+              {!revTarget.article_id && (
+                <Field
+                  label="Sisteme kayıtlı sorumlu yazar *"
+                  hint="Bu makale sisteme sonradan eklendiği için revizyon erişimi verilecek yazar hesabını seçin. Yazar listede yoksa önce .edu.tr e-postasıyla kayıt olmalıdır."
+                >
+                  <select className={inputCls} value={authorId} onChange={(e) => setAuthorId(e.target.value)}>
+                    <option value="">Sorumlu yazar seçin…</option>
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.full_name ? `${p.full_name} (${p.email})` : p.email}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <Field label="Revizyon türü" asDiv>
+                    <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-slate-100 p-1">
+                      {(
+                        [
+                          { value: "", label: "Genel" },
+                          { value: "minor", label: "Minor" },
+                          { value: "major", label: "Major" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setRevType(opt.value)}
+                          className={`rounded-md py-1.5 text-xs font-medium ${
+                            revType === opt.value ? "bg-surface text-slate-900 shadow-sm" : "text-slate-600"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+                </div>
+                <div className="min-w-0">
+                  <Field label="Revizyon son tarihi (isteğe bağlı)">
+                    <input type="datetime-local" className={inputCls} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+                  </Field>
+                </div>
+                <div className="min-w-0">
+                  <Field
+                    label="Dergi şablonu (isteğe bağlı)"
+                    hint="Yazara gönderilecek dergi şablonu, yanıt mektubu şablonu vb."
+                    asDiv
+                  >
+                    <MultiFileInput files={templates} setFiles={setTemplates} />
+                  </Field>
+                </div>
+                <div className="min-w-0">
+                  <Field label="Dergi hakem / revizyon dosyaları (isteğe bağlı)" asDiv>
+                    <MultiFileInput files={files} setFiles={setFiles} />
+                  </Field>
+                </div>
+              </div>
+
+              <Field label="Dergi revizyonu notu / istenen değişiklikler">
+                <textarea
+                  className={`${inputCls} min-h-20`}
+                  placeholder="Derginin istediği düzeltmeleri veya hakem yorumlarını yazın..."
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
               </Field>
-              <Field label="Revizyon son tarihi (isteğe bağlı)">
-                <input type="datetime-local" className={inputCls} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
-              </Field>
-              <Field label="Dergi şablonu (isteğe bağlı)" hint="Yazara gönderilecek dergi şablonu, yanıt mektubu şablonu vb.">
-                <MultiFilePicker files={templates} setFiles={setTemplates} />
-              </Field>
-              <Field label="Dergi hakem / revizyon dosyaları (isteğe bağlı)">
-                <MultiFilePicker files={files} setFiles={setFiles} />
-              </Field>
+
+              {formErr && <Alert>{formErr}</Alert>}
             </div>
 
-            <Field label="Dergi revizyonu notu / istenen değişiklikler">
-              <textarea
-                className={`${inputCls} min-h-24`}
-                placeholder="Derginin istediği düzeltmeleri veya hakem yorumlarını yazın..."
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </Field>
-
-            {formErr && <Alert>{formErr}</Alert>}
-
-            <div className="flex flex-wrap gap-3">
+            <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
+              <Button variant="ghost" disabled={busy} onClick={() => setRevTarget(null)}>
+                Vazgeç
+              </Button>
               <Button busy={busy} onClick={submitRevision}>
                 Sorumlu yazara düzenlemeye aç
               </Button>
-              <Button variant="ghost" onClick={() => setRevTarget(null)}>
-                Vazgeç
-              </Button>
-            </div>
+            </footer>
           </div>
-        </Card>
+        </div>
       )}
 
       <RecordManager<Publication>
