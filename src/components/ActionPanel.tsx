@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { AuthorsEditor, slotsFromAuthors, slotsToRows, usePeople, type AuthorSlot } from "./AuthorsEditor";
-import { Alert, Button, Card, Field, FileInput, LinkifiedText, MultiFileInput, inputCls } from "./ui";
+import { Alert, Button, Card, Field, FileInput, LinkifiedText, MultiFileInput, TaggedFileUploader, inputCls, type TaggedFile } from "./ui";
 import { JournalFields, journalError, journalFromArticle, journalRpcArgs, type Journal } from "./JournalFields";
 import { UploadChecklist, checkedKeys, checklistDone, type Checks } from "./UploadChecklist";
 import { CHECKLIST, STATUS_INFO, fmtDate, remaining } from "@/lib/constants";
@@ -98,7 +98,7 @@ function AuthorActions({ data, reload }: Props) {
   const s = article.status;
   const { busy, error, ok, run } = useRunner(reload);
   const [pdf, setPdf] = useState<File | null>(null);
-  const [extraFiles, setExtraFiles] = useState<File[]>([]);
+  const [extraFiles, setExtraFiles] = useState<TaggedFile[]>([]);
   const [note, setNote] = useState("");
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [journal, setJournal] = useState(article.journal_name ?? "");
@@ -142,13 +142,13 @@ function AuthorActions({ data, reload }: Props) {
           >
             <FileInput file={pdf} onChange={setPdf} accept="application/pdf,.pdf" />
           </Field>
-          {s === "journal_revision" && (
+          {!isDraft && (
             <Field
               asDiv
-              label="Yanıt mektubu ve ek revizyon dosyaları (isteğe bağlı)"
-              hint="Yanıt mektubu, işaretli kopya, güncellenmiş şekiller, ek tablolar veya ZIP gibi birden fazla dosya yükleyebilirsiniz."
+              label="Ek revizyon / yanıt dosyaları (isteğe bağlı)"
+              hint="Önce dosya türünü belirleyip ardından dosyayı ekleyin; birden fazla dosya yükleyebilirsiniz."
             >
-              <MultiFileInput files={extraFiles} setFiles={setExtraFiles} buttonLabel="Dosya ekle (çoklu)" />
+              <TaggedFileUploader items={extraFiles} setItems={setExtraFiles} />
             </Field>
           )}
           {!isDraft && (
@@ -173,7 +173,9 @@ function AuthorActions({ data, reload }: Props) {
                   if (pdfRequired && !pdf) throw new Error("Güncel PDF dosyasını yükleyin.");
                   if (pdf && !pdf.name.toLowerCase().endsWith(".pdf")) throw new Error("Makale dosyası PDF olmalıdır.");
                   if (pdf) await uploadArticleFile(article.id, "manuscript", pdf);
-                  for (const f of extraFiles) await uploadArticleFile(article.id, "response", f);
+                  for (const item of extraFiles) {
+                    await uploadArticleFile(article.id, "response", item.file, `[${item.label}] ${item.file.name}`);
+                  }
                   await rpc("author_submit", { p_article: article.id, p_note: note || null, p_checklist: checkedKeys(upChecks) });
                   setUpChecks({});
                   setPdf(null);
@@ -775,7 +777,7 @@ function EditArticle({ data, reload }: Props) {
   const [abstract, setAbstract] = useState(article.abstract);
   const [slots, setSlots] = useState<AuthorSlot[]>(() => slotsFromAuthors(authors));
   const [pdf, setPdf] = useState<File | null>(null);
-  const [extraFiles, setExtraFiles] = useState<File[]>([]);
+  const [extraFiles, setExtraFiles] = useState<TaggedFile[]>([]);
   const [journal, setJournal] = useState<Journal>(() => journalFromArticle(article));
 
   function start() {
@@ -823,13 +825,13 @@ function EditArticle({ data, reload }: Props) {
         <Field label="Yeni PDF (isteğe bağlı)" asDiv>
           <FileInput file={pdf} onChange={setPdf} accept="application/pdf,.pdf" />
         </Field>
-        {article.status === "journal_revision" && (
+        {article.status !== "draft" && (
           <Field
             asDiv
             label="Ek revizyon / yanıt dosyaları (isteğe bağlı)"
-            hint="Yanıt mektubu, işaretli kopya, şekiller, tablolar veya ZIP gibi birden fazla dosya yükleyebilirsiniz."
+            hint="Önce dosya türünü belirleyip ardından dosyayı ekleyin; birden fazla dosya yükleyebilirsiniz."
           >
-            <MultiFileInput files={extraFiles} setFiles={setExtraFiles} buttonLabel="Dosya ekle (çoklu)" />
+            <TaggedFileUploader items={extraFiles} setItems={setExtraFiles} />
           </Field>
         )}
         {error && <Alert>{error}</Alert>}
@@ -847,7 +849,9 @@ function EditArticle({ data, reload }: Props) {
                   if (jErr) throw new Error(jErr);
                   if (pdf && !pdf.name.toLowerCase().endsWith(".pdf")) throw new Error("Makale dosyası PDF olmalıdır.");
                   if (pdf) await uploadArticleFile(article.id, "manuscript", pdf);
-                  for (const f of extraFiles) await uploadArticleFile(article.id, "response", f);
+                  for (const item of extraFiles) {
+                    await uploadArticleFile(article.id, "response", item.file, `[${item.label}] ${item.file.name}`);
+                  }
                   await rpc("update_article", {
                     p_article: article.id,
                     p_title: title,

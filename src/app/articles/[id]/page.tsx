@@ -169,35 +169,47 @@ export default function ArticlePage() {
               <ul className="divide-y divide-slate-100">
                 {files
                   .filter((f) => !(isReviewerOnly && f.kind === "reviewer_file" && f.uploaded_by !== user?.id))
-                  .map((f, i) => (
-                    <li key={f.id} className="flex items-center gap-3 py-2.5">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-[10px] font-semibold uppercase text-slate-600">
-                        {f.file_name.split(".").pop()?.slice(0, 4)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <a
-                          href={`/dosya?path=${encodeURIComponent(f.path)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="block truncate text-left text-sm font-medium text-indigo-700 hover:underline"
-                        >
-                          {f.file_name}
-                        </a>
-                        <div className="text-xs text-slate-500">
-                          {FILE_KIND_LABELS[f.kind]}
-                          {f.version != null && (
-                            <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
-                              v{f.version}
-                            </span>
-                          )}
-                          {f.kind === "manuscript" && i === files.findIndex((x) => x.kind === "manuscript") && (
-                            <span className="ml-1.5 font-medium text-emerald-700">(güncel)</span>
-                          )}{" "}
-                          · {f.kind === "reviewer_file" && !showReviewerNames ? "Hakem" : name(f.uploaded_by)} · {fmtDate(f.created_at)}
+                  .map((f, i) => {
+                    const tagMatch = f.file_name.match(/^\[([^\]]+)\]\s+(.+)$/);
+                    const fileTag = tagMatch?.[1] ?? null;
+                    const displayFileName = tagMatch?.[2] ?? f.file_name;
+                    return (
+                      <li key={f.id} className="flex items-center gap-3 py-2.5">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-[10px] font-semibold uppercase text-slate-600">
+                          {displayFileName.split(".").pop()?.slice(0, 4)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            {fileTag && (
+                              <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                                {fileTag}
+                              </span>
+                            )}
+                            <a
+                              href={`/dosya?path=${encodeURIComponent(f.path)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block min-w-0 truncate text-left text-sm font-medium text-indigo-700 hover:underline"
+                            >
+                              {displayFileName}
+                            </a>
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            {FILE_KIND_LABELS[f.kind]}
+                            {f.version != null && (
+                              <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                                v{f.version}
+                              </span>
+                            )}
+                            {f.kind === "manuscript" && i === files.findIndex((x) => x.kind === "manuscript") && (
+                              <span className="ml-1.5 font-medium text-emerald-700">(güncel)</span>
+                            )}{" "}
+                            · {f.kind === "reviewer_file" && !showReviewerNames ? "Hakem" : name(f.uploaded_by)} · {fmtDate(f.created_at)}
+                          </div>
                         </div>
-                      </div>
-                    </li>
-                  ))}
+                      </li>
+                    );
+                  })}
               </ul>
             )}
           </Card>

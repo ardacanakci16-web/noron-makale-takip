@@ -19,7 +19,7 @@ export function errMsg(e: unknown): string {
 }
 
 /** Dosyayı storage'a yükler ve article_files tablosuna kaydeder. */
-export async function uploadArticleFile(articleId: string, kind: string, file: File) {
+export async function uploadArticleFile(articleId: string, kind: string, file: File, displayName?: string) {
   const rawExt = file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "";
   const ext = rawExt.replace(/[^a-z0-9]/g, "") || "bin";
   const path = `${articleId}/${kind}-${crypto.randomUUID()}.${ext}`;
@@ -27,11 +27,13 @@ export async function uploadArticleFile(articleId: string, kind: string, file: F
     contentType: file.type || undefined,
   });
   if (upErr) throw upErr;
+  const rawName = (displayName || file.name).trim();
+  const safeName = rawName.length <= 255 ? rawName : `${rawName.slice(0, 240)}...${ext}`;
   const { error } = await sb().rpc("add_file", {
     p_article: articleId,
     p_kind: kind,
     p_path: path,
-    p_name: file.name,
+    p_name: safeName,
   });
   if (error) throw error;
 }

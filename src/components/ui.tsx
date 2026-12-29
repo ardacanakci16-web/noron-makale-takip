@@ -169,6 +169,123 @@ export function MultiFileInput({
   );
 }
 
+export type TaggedFile = { label: string; file: File };
+
+const REVISION_FILE_CATEGORIES = [
+  "Yanıt Mektubu",
+  "Kapak Mektubu",
+  "İşaretli Kopya (Tracked Changes)",
+  "Revizyon Tablosu",
+  "Şekiller / Tablolar",
+  "Ek Materyal",
+  "Kaynak Dosya (LaTeX / Word / ZIP)",
+  "Diğer",
+] as const;
+
+/** Önce dosya türünü/etiketini seçtirir, ardından o türe ait 1 veya daha fazla dosya ekletir */
+export function TaggedFileUploader({
+  items,
+  setItems,
+}: {
+  items: TaggedFile[];
+  setItems: (next: TaggedFile[]) => void;
+}) {
+  const [category, setCategory] = useState("");
+  const [customLabel, setCustomLabel] = useState("");
+
+  const effectiveLabel = category === "Diğer" ? customLabel.trim() : category;
+  const ready = effectiveLabel.length > 0;
+
+  return (
+    <div className="min-w-0 space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+      <div className="space-y-2">
+        <select
+          className={inputCls}
+          value={category}
+          onChange={(e) => {
+            setCategory(e.target.value);
+            if (e.target.value !== "Diğer") setCustomLabel("");
+          }}
+        >
+          <option value="">1. Önce dosya türünü seçin…</option>
+          {REVISION_FILE_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+
+        {category === "Diğer" && (
+          <input
+            className={inputCls}
+            placeholder="Dosya türünü yazın (ör. Hakem 2 ek grafiği)"
+            value={customLabel}
+            onChange={(e) => setCustomLabel(e.target.value)}
+            maxLength={60}
+          />
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label
+            className={`inline-block shrink-0 rounded-lg px-3 py-2 text-xs font-medium ring-1 ring-inset ${
+              ready
+                ? "cursor-pointer bg-surface text-indigo-700 ring-indigo-300 hover:bg-indigo-50"
+                : "cursor-not-allowed bg-slate-100 text-slate-400 ring-slate-200"
+            }`}
+          >
+            2. Dosyayı seç ve ekle
+            <input
+              type="file"
+              multiple
+              disabled={!ready}
+              className="hidden"
+              onChange={(e) => {
+                const picked = Array.from(e.target.files ?? []);
+                if (picked.length && ready) {
+                  setItems([...items, ...picked.map((file) => ({ label: effectiveLabel, file }))]);
+                  setCategory("");
+                  setCustomLabel("");
+                }
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <span className="text-xs text-slate-500">
+            {ready ? `"${effectiveLabel}" olarak eklenecek` : "Önce yukarıdan dosya türünü belirleyin"}
+          </span>
+        </div>
+      </div>
+
+      {items.length > 0 && (
+        <ul className="max-h-44 space-y-1.5 overflow-y-auto border-t border-slate-200 pt-2">
+          {items.map((it, i) => (
+            <li
+              key={`${it.label}-${it.file.name}-${i}`}
+              className="flex min-w-0 items-center justify-between gap-2 rounded-md bg-surface px-2.5 py-1.5 ring-1 ring-inset ring-slate-200"
+            >
+              <div className="min-w-0 flex-1">
+                <span className="mr-1.5 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                  {it.label}
+                </span>
+                <span className="truncate align-middle text-xs text-slate-700" title={it.file.name}>
+                  {it.file.name}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="shrink-0 text-xs font-medium text-rose-700 hover:underline"
+                onClick={() => setItems(items.filter((_, j) => j !== i))}
+              >
+                kaldır
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Uzun bağlantıları taşmadan satır kırar ve güvenli http(s) linkleri tıklanabilir yapar */
 export function LinkifiedText({ text, className = "" }: { text: string; className?: string }) {
   const parts = text.split(/(https?:\/\/[^\s<>"'`]+)/gi);
