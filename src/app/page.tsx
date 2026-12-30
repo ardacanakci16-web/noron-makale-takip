@@ -236,7 +236,6 @@ function JournalRevisionTable({ rows, now }: { rows: Row[]; now: number }) {
               <tr key={r.id} className="hover:bg-slate-50">
                 <td className="max-w-xs px-5 py-3">
                   <Link href={action.href} className="font-medium text-slate-900 hover:text-indigo-700">
-                    {r.doc_code && <span className="mr-1.5 font-mono text-xs text-slate-500">[{r.doc_code}]</span>}
                     {r.title}
                   </Link>
                   <div className="mt-0.5 text-xs text-slate-500">
@@ -288,7 +287,6 @@ function ArticleTable({ rows, now, highlightAuthor }: { rows: Row[]; now: number
               <tr key={r.id} className="hover:bg-slate-50">
                 <td className="max-w-xs px-5 py-3">
                   <Link href={`/articles/${r.id}`} className="font-medium text-slate-900 hover:text-indigo-700">
-                    {r.doc_code && <span className="mr-1.5 font-mono text-xs text-slate-500">[{r.doc_code}]</span>}
                     {r.title}
                   </Link>
                   {needsMe && <div className="mt-0.5 text-xs font-medium text-amber-700">İşleminizi bekliyor</div>}

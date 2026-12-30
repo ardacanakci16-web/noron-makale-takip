@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { Alert, Button, Card, LinkifiedText, Spinner, StatusBadge, useNow } from "@/components/ui";
+import { Alert, Card, LinkifiedText, Spinner, StatusBadge, useNow } from "@/components/ui";
 import { ActionPanel } from "@/components/ActionPanel";
-import { CHECKLIST, FILE_KIND_LABELS, STATUS_INFO, UPLOAD_CHECKLIST, fmtDate, remaining, safeHttpUrl } from "@/lib/constants";
+import { FILE_KIND_LABELS, fmtDate, remaining, safeHttpUrl } from "@/lib/constants";
 import { errMsg, replaceAuthorFile, sb, withdrawAuthorFile } from "@/lib/supabase";
-import type { ArticleData, ArticleFile, Assignment, Profile, Status, SubmissionChecklistRecord, UploadChecklistRecord } from "@/lib/types";
+import type { ArticleData, ArticleFile, Assignment, Profile, Status } from "@/lib/types";
 
 const AUTHOR_EDITABLE_STATUSES: Status[] = ["draft", "editor1_review", "editor_revision", "reviewer_revision", "rework", "journal_revision"];
 
@@ -71,8 +71,6 @@ export default function ArticlePage() {
   const { id } = useParams<{ id: string }>();
   const { user, isEditor } = useAuth();
   const [data, setData] = useState<ArticleData | null>(null);
-  const [upChecks, setUpChecks] = useState<UploadChecklistRecord[]>([]);
-  const [subChecks, setSubChecks] = useState<SubmissionChecklistRecord[]>([]);
   const [fileBusy, setFileBusy] = useState<string | null>(null);
   const [fileErr, setFileErr] = useState("");
   const [fileOk, setFileOk] = useState("");
@@ -83,15 +81,13 @@ export default function ArticlePage() {
 
   const load = useCallback(async () => {
     await sb().rpc("check_deadlines");
-    const [a, au, f, ev, revRpc, pp, uc, sc] = await Promise.all([
+    const [a, au, f, ev, revRpc, pp] = await Promise.all([
       sb().from("articles").select("*").eq("id", id).maybeSingle(),
       sb().from("article_authors").select("*").eq("article_id", id).order("position"),
       sb().from("article_files").select("*").eq("article_id", id).order("created_at", { ascending: false }),
       sb().from("article_events").select("*").eq("article_id", id).order("created_at", { ascending: false }),
       sb().rpc("get_article_reviews", { p_article: id }),
       sb().from("profiles").select("id,email,full_name"),
-      sb().from("upload_checklists").select("*").eq("article_id", id).order("created_at", { ascending: false }),
-      sb().from("submission_checklists").select("*").eq("article_id", id).order("created_at", { ascending: false }),
     ]);
     if (!a.data) {
       setNotFound(true);
@@ -115,8 +111,6 @@ export default function ArticlePage() {
       assignments,
       people: new Map((pp.data ?? []).map((p: Profile) => [p.id, p])),
     });
-    setUpChecks((uc.data as UploadChecklistRecord[]) ?? []);
-    setSubChecks((sc.data as SubmissionChecklistRecord[]) ?? []);
   }, [id]);
 
   useEffect(() => {
@@ -211,23 +205,11 @@ export default function ArticlePage() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-          <Link href="/" className="text-sm text-slate-500 hover:text-slate-700">
-            ← Ana sayfa
-          </Link>
-          {(isEditor || isAuthor) && (
-            <Button variant="secondary" onClick={() => window.print()}>
-              ISO 9001 Denetim Raporu Yazdır / PDF
-            </Button>
-          )}
-        </div>
+        <Link href="/" className="text-sm text-slate-500 hover:text-slate-700">
+          ← Ana sayfa
+        </Link>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 max-w-3xl">
-            {article.doc_code && (
-              <div className="mb-1.5 inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200">
-                Doküman Kodu: {article.doc_code}
-              </div>
-            )}
             <h1 className="text-2xl font-semibold leading-snug text-slate-900 [overflow-wrap:anywhere]">{article.title}</h1>
             <p className="mt-2 text-sm text-slate-600 [overflow-wrap:anywhere]">
               {authors.map((a) => `${a.position}. ${a.name}`).join(" · ")}
@@ -336,11 +318,6 @@ export default function ArticlePage() {
                         </div>
                         <div className="text-xs text-slate-500">
                           {FILE_KIND_LABELS[f.kind]}
-                          {f.version != null && (
-                            <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
-                              v{f.version}
-                            </span>
-                          )}
                           {f.kind === "manuscript" && (
                             <span className="ml-1.5 font-medium text-emerald-700">(güncel)</span>
                           )}{" "}
@@ -434,12 +411,7 @@ export default function ArticlePage() {
                             </a>
                           </div>
                           <div className="text-[11px] text-slate-500">
-                            {FILE_KIND_LABELS[f.kind]}
-                            {f.version != null && (
-                              <span className="ml-1 rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[10px] text-slate-700">
-                                v{f.version}
-                              </span>
-                            )}{" "}
+                            {FILE_KIND_LABELS[f.kind]}{" "}
                             · {f.kind === "reviewer_file" && !showReviewerNames ? "Hakem" : name(f.uploaded_by)} · {fmtDate(f.created_at)}
                           </div>
                         </div>
@@ -483,43 +455,6 @@ export default function ArticlePage() {
                   </li>
                 ))}
               </ul>
-            </Card>
-          )}
-
-          {(isEditor || isAuthor) && (upChecks.length > 0 || subChecks.length > 0) && (
-            <Card title="ISO 9001 Kalite Kontrol Kanıtları">
-              <div className="space-y-3 text-sm">
-                {subChecks.map((c) => {
-                  const okCount = CHECKLIST.filter((m) => c.items?.[m.key]).length;
-                  return (
-                    <div key={`sub-${c.id}`} className="rounded-lg border border-teal-200 bg-teal-50/40 p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-medium text-slate-900">
-                          Gönderim Kontrol Listesi ({okCount}/{CHECKLIST.length} madde onaylı)
-                        </span>
-                        <span className="text-xs text-slate-500">{fmtDate(c.created_at)}</span>
-                      </div>
-                      <div className="mt-1 text-xs text-slate-600">
-                        Onaylayan: {name(c.user_id)}
-                        {c.journal_name ? ` · Hedef Dergi: ${c.journal_name}` : ""}
-                      </div>
-                    </div>
-                  );
-                })}
-                {upChecks.map((c) => (
-                  <div key={`up-${c.id}`} className="rounded-lg border border-slate-200 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-slate-900">
-                        Yükleme Öncesi Kontrol Listesi ({c.items.length}/{UPLOAD_CHECKLIST.length} madde onaylı)
-                      </span>
-                      <span className="text-xs text-slate-500">{fmtDate(c.created_at)}</span>
-                    </div>
-                    <div className="mt-1 text-xs text-slate-600">
-                      Onaylayan: {name(c.user_id)} · Aşama: {STATUS_INFO[c.status]?.label ?? c.status}
-                    </div>
-                  </div>
-                ))}
-              </div>
             </Card>
           )}
 
