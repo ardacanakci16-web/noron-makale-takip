@@ -315,6 +315,8 @@ function EditorActions(props: Props) {
 
   if ((s === "editor1_review" && primary) || (s === "editor2_review" && secondary))
     out.push(<EditorDecision key="dec" {...props} />);
+  if ((s === "editor2_review" && primary) || (s === "reviewer_assignment" && secondary))
+    out.push(<WithdrawEditorApproval key="withdraw-ed" {...props} />);
   if (s === "reviewer_assignment") out.push(<AssignReviewers key="assign" {...props} />);
   if (s === "under_review") out.push(<ExtendReview key="ext" {...props} />);
   if (primary && s === "journal_revision_done") out.push(<JournalRevisionApproval key="jrev-ok" {...props} />);
@@ -358,6 +360,63 @@ function EditorDecision({ data, reload }: Props) {
           </Button>
           <Button variant="secondary" busy={busy === "rev"} onClick={() => decide(false)}>
             Revizyona gönder
+          </Button>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function WithdrawEditorApproval({ data, reload }: Props) {
+  const { article } = data;
+  const { busy, error, run } = useRunner(reload);
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const isPrimaryStage = article.status === "editor2_review";
+  const label = isPrimaryStage ? "Birincil Editör onayını geri çek" : "İkincil Editör onayını geri çek";
+
+  if (!open) {
+    return (
+      <Button variant="secondary" className="w-full" onClick={() => setOpen(true)}>
+        {label}
+      </Button>
+    );
+  }
+
+  return (
+    <Card title={label}>
+      <div className="space-y-3">
+        <p className="text-xs text-slate-600">
+          {isPrimaryStage
+            ? "Makale tekrar Birincil Editör onayına döner; ardından yeniden onaylayabilir veya yazara revizyona gönderebilirsiniz."
+            : "Makale tekrar İkincil Editör onayına döner; ardından yeniden onaylayabilir veya yazara revizyona gönderebilirsiniz."}
+        </p>
+        <Field label="Not (isteğe bağlı)">
+          <textarea
+            className={`${inputCls} min-h-20`}
+            placeholder="Geri çekme nedeni (isteğe bağlı)..."
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Field>
+        {error && <Alert>{error}</Alert>}
+        <div className="flex gap-2">
+          <Button
+            className="flex-1"
+            variant="danger"
+            busy={busy === "withdraw"}
+            onClick={() =>
+              run("withdraw", async () => {
+                await rpc("editor_withdraw_approval", { p_article: article.id, p_note: note || null });
+                setNote("");
+                setOpen(false);
+              })
+            }
+          >
+            Onayı geri çek
+          </Button>
+          <Button variant="ghost" onClick={() => setOpen(false)}>
+            Vazgeç
           </Button>
         </div>
       </div>

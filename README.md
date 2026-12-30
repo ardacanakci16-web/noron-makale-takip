@@ -119,6 +119,7 @@ noron-makale-takip/
 │   ├── 010_editor_kendi_makalesi.sql    # 1. ve 2. editörün kendi makalesinde onay verebilmesi
 │   ├── 011_makale_listesi_onay_etiketi.sql # tüm makalelerin Makale Listesi'nde onay etiketleriyle görünmesi
 │   ├── 012_sade_silme.sql               # makale silmede zorunlu gerekçe şartının kaldırılması
+│   ├── 013_onay_geri_cek.sql            # 1. ve 2. editörün onayını geri çekebilmesi
 │   ├── roles.example.sql       # başlangıç rolleri şablonu
 │   └── data.example.sql        # yazar bilgileri / makale listesi şablonu
 ├── KURULUM.md
