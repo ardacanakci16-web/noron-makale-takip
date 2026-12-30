@@ -307,13 +307,13 @@ function ReviewerActions({ data, reload, now }: Props) {
 
 function EditorActions(props: Props) {
   const { has } = useAuth();
-  const { data, isAuthor } = props;
+  const { data } = props;
   const s = data.article.status;
   const primary = has("primary_editor");
   const secondary = has("secondary_editor");
   const out: React.ReactNode[] = [];
 
-  if (!isAuthor && ((s === "editor1_review" && primary) || (s === "editor2_review" && secondary)))
+  if ((s === "editor1_review" && primary) || (s === "editor2_review" && secondary))
     out.push(<EditorDecision key="dec" {...props} />);
   if (s === "reviewer_assignment") out.push(<AssignReviewers key="assign" {...props} />);
   if (s === "under_review") out.push(<ExtendReview key="ext" {...props} />);

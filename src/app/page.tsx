@@ -43,19 +43,12 @@ export default function Dashboard() {
   }, [rows, myAssignments]);
 
   const editorTodo = useMemo(() => {
-    const conflictSt: Status[] = [];
-    const opsSt: Status[] = [];
-    if (has("primary_editor")) {
-      conflictSt.push("editor1_review");
-      opsSt.push("submit_expired", "submit_declared", "journal_revision_done");
-    }
-    if (has("secondary_editor")) conflictSt.push("editor2_review");
-    if (has("primary_editor") || has("secondary_editor")) {
-      conflictSt.push("reviewer_assignment");
-      opsSt.push("journal_rejected");
-    }
-    return (rows ?? []).filter((r) => (conflictSt.includes(r.status) && !mine.includes(r)) || opsSt.includes(r.status));
-  }, [rows, has, mine]);
+    const st: Status[] = [];
+    if (has("primary_editor")) st.push("editor1_review", "submit_expired", "submit_declared", "journal_revision_done");
+    if (has("secondary_editor")) st.push("editor2_review");
+    if (has("primary_editor") || has("secondary_editor")) st.push("reviewer_assignment", "journal_rejected");
+    return (rows ?? []).filter((r) => st.includes(r.status));
+  }, [rows, has]);
 
   const journalRevisionList = useMemo(() => {
     if (!has("primary_editor")) return [];

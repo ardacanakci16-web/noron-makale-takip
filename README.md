@@ -42,7 +42,7 @@ Yazar makaleyi hedef dergi bilgileriyle (ad, yayıncı, Q değeri, indeksler, li
 ### 3. Rol–yetki matrisi
 ![Roller](docs/roles.png)
 
-Yalnızca **edu.tr** uzantılı e-postalarla kayıt olunur ve kayıt e-posta ile doğrulanır. Kayıt olan herkes **Araştırmacı** rolüyle başlar. Editör ve hakem rolleri kurulumda e-posta listesiyle tanımlanır (`supabase/roles.local.sql`) ve kişi kayıt olduğunda otomatik verilir. Admin paneli sonradan değişiklik için yedek olarak durur. Bir kişi birden fazla role sahip olabilir ama kendi makalesinde editör onayı veremez ve hakem olamaz. Hakemler birbirinin kararını görmez.
+Yalnızca **edu.tr** uzantılı e-postalarla kayıt olunur ve kayıt e-posta ile doğrulanır. Kayıt olan herkes **Araştırmacı** rolüyle başlar. Editör ve hakem rolleri kurulumda e-posta listesiyle tanımlanır (`supabase/roles.local.sql`) ve kişi kayıt olduğunda otomatik verilir. Admin paneli sonradan değişiklik için yedek olarak durur. Bir kişi birden fazla role sahip olabilir ama kendi makalesinde hakem olamaz. Hakemler birbirinin kararını görmez.
 
 ## Kurulum ve çalıştırma
 
@@ -116,6 +116,7 @@ noron-makale-takip/
 │   ├── 007_dergi_revizyon_tam_surec.sql # dergi revizyonu sonrası 1. Editör → 2. Editör → 3 hakem süreci
 │   ├── 008_guvenlik_ve_iso9001.sql      # OWASP güvenlik sertleştirmesi ve ISO 9001 denetim izi / sürümleme
 │   ├── 009_yazar_dosya_yonetimi.sql     # yazar dosya geri çekme ve değiştirme
+│   ├── 010_editor_kendi_makalesi.sql    # 1. ve 2. editörün kendi makalesinde onay verebilmesi
 │   ├── roles.example.sql       # başlangıç rolleri şablonu
 │   └── data.example.sql        # yazar bilgileri / makale listesi şablonu
 ├── KURULUM.md
