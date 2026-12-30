@@ -34,6 +34,7 @@ export function RecordManager<T extends Row>({
   canEdit,
   orderBy,
   ascending = true,
+  nullsFirst = false,
   itemLabel,
   searchKeys,
   filter,
@@ -45,6 +46,7 @@ export function RecordManager<T extends Row>({
   canEdit: boolean;
   orderBy: keyof T & string;
   ascending?: boolean;
+  nullsFirst?: boolean;
   itemLabel: string;
   searchKeys: (keyof T & string)[];
   /** ek filtre (ör. durum) */
@@ -66,10 +68,11 @@ export function RecordManager<T extends Row>({
     const { data, error } = await sb()
       .from(table)
       .select("*")
-      .order(orderBy, { ascending, nullsFirst: false });
+      .order(orderBy, { ascending, nullsFirst })
+      .order("created_at", { ascending: false });
     if (error) setError(errMsg(error));
     else setRows(data as T[]);
-  }, [table, orderBy, ascending]);
+  }, [table, orderBy, ascending, nullsFirst]);
 
   useEffect(() => {
     load();

@@ -10,11 +10,30 @@ import { errMsg, sb, uploadArticleFile } from "@/lib/supabase";
 import type { Profile, Publication } from "@/lib/types";
 
 function PubBadge({ status }: { status: string }) {
-  const tone = PUB_STATUSES.find((s) => s.label === status)?.tone ?? "gray";
+  const meta = PUB_STATUSES.find((s) => s.label === status);
+  const tone = meta?.tone ?? "gray";
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${TONE_CLASSES[tone]}`}>
-      {status}
-    </span>
+    <div className="flex flex-col items-start gap-1">
+      <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${TONE_CLASSES[tone]}`}>
+        {status}
+      </span>
+      {meta?.stage === "unapproved" && (
+        <span
+          title="Bu makale dergiye gönderilmek üzere tüm iç onaylardan henüz geçmedi."
+          className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200"
+        >
+          ⏳ Onaylar tamamlanmadı
+        </span>
+      )}
+      {meta?.stage === "approved" && (
+        <span
+          title="Makale 1. Editör, 2. Editör ve 3 iç hakem onayından geçti."
+          className="inline-flex items-center rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200"
+        >
+          ✓ İç onaylar tamamlandı
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -150,8 +169,8 @@ export default function PublicationsPage() {
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Makale Listesi</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Dergiye gönderilen makaleler. Sistemdeki bir makale submitlendiğinde listeye otomatik eklenir ve dergi süreci
-          ilerledikçe durumu güncellenir.
+          Sisteme girilen tüm makaleler burada otomatik görünür. Dergiye gönderim için tüm iç onaylardan henüz geçmemiş
+          makaleler onay aşaması ve <strong>Onaylar tamamlanmadı</strong> etiketiyle işaretlenir.
           {isPrimary
             ? " Birincil Editör olarak kayıtları düzenleyebilir ve sonradan eklenen makaleleri de sorumlu yazara dergi revizyonuna açabilirsiniz."
             : isEditor
@@ -292,6 +311,7 @@ export default function PublicationsPage() {
         canEdit={isEditor}
         orderBy="sent_date"
         ascending={false}
+        nullsFirst
         itemLabel="Makale"
         searchKeys={["title", "journal", "author_name", "indexes"]}
         filter={{ key: "status", label: "Durum", options: PUB_STATUSES.map((s) => s.label) }}

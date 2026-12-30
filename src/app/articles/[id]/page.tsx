@@ -12,6 +12,61 @@ import type { ArticleData, ArticleFile, Assignment, Profile, Status, SubmissionC
 
 const AUTHOR_EDITABLE_STATUSES: Status[] = ["draft", "editor1_review", "editor_revision", "reviewer_revision", "rework", "journal_revision"];
 
+function parseFileTag(fileName: string) {
+  const m = fileName.match(/^\[([^\]]+)\]\s+(.+)$/);
+  return { tag: m?.[1] ?? null, displayName: m?.[2] ?? fileName };
+}
+
+function dateKeyTr(iso: string) {
+  const d = new Date(iso);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function fmtDateDay(key: string) {
+  const [y, m, d] = key.split("-");
+  return `${d}.${m}.${y}`;
+}
+
+/**
+ * Dosyaları (en yeni → en eski sıralı) güncel ve arşiv olarak ayırır:
+ * - Makale PDF'inde yalnızca en güncel sürüm güncel alanda kalır; eskiler arşive gider.
+ * - Etiketli yazar dosyalarında ([Yanıt Mektubu], [Kapak Mektubu] vb.) her etiketin son yükleme oturumu günceldir.
+ * - Diğer türlerde (editör/dergi/şablon/hakem) aynı türün son yükleme oturumu (2 dk pencere) günceldir; önceki tarihler arşive gider.
+ */
+function splitCurrentAndArchive(list: ArticleFile[]) {
+  const latestByGroup = new Map<string, number>();
+  const current: ArticleFile[] = [];
+  const archived: ArticleFile[] = [];
+  const BATCH_MS = 2 * 60 * 1000;
+
+  for (const f of list) {
+    const { tag } = parseFileTag(f.file_name);
+    const groupKey =
+      f.kind === "manuscript"
+        ? "manuscript"
+        : f.kind === "response" && tag
+          ? `response:tag:${tag.toLocaleLowerCase("tr")}`
+          : f.kind === "reviewer_file"
+            ? `reviewer:${f.uploaded_by}`
+            : f.kind;
+
+    const ts = new Date(f.created_at).getTime();
+    const firstTs = latestByGroup.get(groupKey);
+    if (firstTs === undefined) {
+      latestByGroup.set(groupKey, ts);
+      current.push(f);
+    } else if (f.kind !== "manuscript" && Math.abs(firstTs - ts) <= BATCH_MS) {
+      current.push(f);
+    } else {
+      archived.push(f);
+    }
+  }
+  return { current, archived };
+}
+
 export default function ArticlePage() {
   const { id } = useParams<{ id: string }>();
   const { user, isEditor } = useAuth();
@@ -21,6 +76,8 @@ export default function ArticlePage() {
   const [fileBusy, setFileBusy] = useState<string | null>(null);
   const [fileErr, setFileErr] = useState("");
   const [fileOk, setFileOk] = useState("");
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveDate, setArchiveDate] = useState("");
   const [notFound, setNotFound] = useState(false);
   const now = useNow();
 
@@ -101,6 +158,19 @@ export default function ArticlePage() {
   const showReviewerNames = isEditor;
   const isReviewerOnly = !isEditor && !isAuthor;
   const canAuthorManageFiles = isAuthor && AUTHOR_EDITABLE_STATUSES.includes(article.status);
+
+  const visibleFiles = files.filter((f) => !(isReviewerOnly && f.kind === "reviewer_file" && f.uploaded_by !== user?.id));
+  const { current: currentFiles, archived: archivedFiles } = splitCurrentAndArchive(visibleFiles);
+  const archiveDates = Array.from(
+    archivedFiles.reduce((acc, f) => {
+      const k = dateKeyTr(f.created_at);
+      acc.set(k, (acc.get(k) ?? 0) + 1);
+      return acc;
+    }, new Map<string, number>()),
+  );
+  const shownArchived = archiveDate
+    ? archivedFiles.filter((f) => dateKeyTr(f.created_at) === archiveDate)
+    : archivedFiles;
 
   async function handleWithdrawFile(f: ArticleFile) {
     if (!confirm(`"${f.file_name}" dosyası geri çekilecek. Emin misiniz?`)) return;
@@ -204,7 +274,27 @@ export default function ArticlePage() {
             <LinkifiedText text={article.abstract} className="text-sm leading-relaxed text-slate-700" />
           </Card>
 
-          <Card title="Dosyalar (Sürüm Kontrollü)">
+          <Card
+            title="Dosyalar (Güncel)"
+            actions={
+              archivedFiles.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setArchiveOpen((o) => !o);
+                    if (!archiveOpen && !archiveDate && archiveDates.length > 0) setArchiveDate("");
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium ring-1 ring-inset print:hidden ${
+                    archiveOpen
+                      ? "bg-indigo-50 text-indigo-700 ring-indigo-200"
+                      : "bg-surface text-slate-600 ring-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  {archiveOpen ? "Arşivi gizle" : `Arşiv (${archivedFiles.length} eski belge)`}
+                </button>
+              ) : undefined
+            }
+          >
             {fileErr && (
               <div className="mb-3">
                 <Alert>{fileErr}</Alert>
@@ -215,27 +305,122 @@ export default function ArticlePage() {
                 <Alert kind="success">{fileOk}</Alert>
               </div>
             )}
-            {files.length === 0 ? (
+            {currentFiles.length === 0 ? (
               <p className="text-sm text-slate-500">Henüz dosya yok.</p>
             ) : (
               <ul className="divide-y divide-slate-100">
-                {files
-                  .filter((f) => !(isReviewerOnly && f.kind === "reviewer_file" && f.uploaded_by !== user?.id))
-                  .map((f, i) => {
-                    const tagMatch = f.file_name.match(/^\[([^\]]+)\]\s+(.+)$/);
-                    const fileTag = tagMatch?.[1] ?? null;
-                    const displayFileName = tagMatch?.[2] ?? f.file_name;
+                {currentFiles.map((f) => {
+                  const { tag: fileTag, displayName: displayFileName } = parseFileTag(f.file_name);
+                  const canManage = canAuthorManageFiles && (f.kind === "manuscript" || f.kind === "response");
+                  const busyThis = fileBusy === f.id;
+                  return (
+                    <li key={f.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-[10px] font-semibold uppercase text-slate-600">
+                        {displayFileName.split(".").pop()?.slice(0, 4)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          {fileTag && (
+                            <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                              {fileTag}
+                            </span>
+                          )}
+                          <a
+                            href={`/dosya?path=${encodeURIComponent(f.path)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block min-w-0 truncate text-left text-sm font-medium text-indigo-700 hover:underline"
+                          >
+                            {displayFileName}
+                          </a>
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {FILE_KIND_LABELS[f.kind]}
+                          {f.version != null && (
+                            <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                              v{f.version}
+                            </span>
+                          )}
+                          {f.kind === "manuscript" && (
+                            <span className="ml-1.5 font-medium text-emerald-700">(güncel)</span>
+                          )}{" "}
+                          · {f.kind === "reviewer_file" && !showReviewerNames ? "Hakem" : name(f.uploaded_by)} · {fmtDate(f.created_at)}
+                        </div>
+                      </div>
+                      {canManage && (
+                        <div className="flex shrink-0 items-center gap-2 print:hidden">
+                          <label
+                            className={`rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset ring-slate-300 ${
+                              busyThis ? "cursor-wait opacity-50" : "cursor-pointer text-slate-700 hover:bg-slate-100"
+                            }`}
+                          >
+                            {busyThis ? "İşleniyor…" : "Değiştir"}
+                            <input
+                              type="file"
+                              disabled={!!fileBusy}
+                              accept={f.kind === "manuscript" ? "application/pdf,.pdf" : undefined}
+                              className="hidden"
+                              onChange={(e) => {
+                                const next = e.target.files?.[0] ?? null;
+                                e.target.value = "";
+                                handleReplaceFile(f, next, fileTag);
+                              }}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={!!fileBusy}
+                            onClick={() => handleWithdrawFile(f)}
+                            className="rounded-md px-2.5 py-1 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-50 disabled:opacity-50"
+                          >
+                            Geri çek
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {archivedFiles.length > 0 && (
+              <div className={`mt-4 border-t border-slate-200 pt-4 ${archiveOpen ? "block" : "hidden print:block"}`}>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Belge Arşivi ({archivedFiles.length} eski sürüm)
+                  </div>
+                  <div className="flex items-center gap-2 print:hidden">
+                    <label className="text-xs text-slate-500" htmlFor="archive-date-select">
+                      Tarih:
+                    </label>
+                    <select
+                      id="archive-date-select"
+                      value={archiveDate}
+                      onChange={(e) => setArchiveDate(e.target.value)}
+                      className="rounded-lg border border-slate-300 bg-surface px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-indigo-500"
+                    >
+                      <option value="">Tüm arşiv tarihleri ({archivedFiles.length})</option>
+                      {archiveDates.map(([k, count]) => (
+                        <option key={k} value={k}>
+                          {fmtDateDay(k)} ({count} belge)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-slate-50/50 px-3">
+                  {shownArchived.map((f) => {
+                    const { tag: fileTag, displayName: displayFileName } = parseFileTag(f.file_name);
                     const canManage = canAuthorManageFiles && (f.kind === "manuscript" || f.kind === "response");
-                    const busyThis = fileBusy === f.id;
                     return (
-                      <li key={f.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-[10px] font-semibold uppercase text-slate-600">
+                      <li key={f.id} className="flex flex-wrap items-center gap-3 py-2">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-slate-200/70 text-[10px] font-semibold uppercase text-slate-600">
                           {displayFileName.split(".").pop()?.slice(0, 4)}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex min-w-0 items-center gap-1.5">
                             {fileTag && (
-                              <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                              <span className="shrink-0 rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
                                 {fileTag}
                               </span>
                             )}
@@ -243,58 +428,36 @@ export default function ArticlePage() {
                               href={`/dosya?path=${encodeURIComponent(f.path)}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="block min-w-0 truncate text-left text-sm font-medium text-indigo-700 hover:underline"
+                              className="block min-w-0 truncate text-left text-xs font-medium text-indigo-700 hover:underline"
                             >
                               {displayFileName}
                             </a>
                           </div>
-                          <div className="text-xs text-slate-500">
+                          <div className="text-[11px] text-slate-500">
                             {FILE_KIND_LABELS[f.kind]}
                             {f.version != null && (
-                              <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                              <span className="ml-1 rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[10px] text-slate-700">
                                 v{f.version}
                               </span>
-                            )}
-                            {f.kind === "manuscript" && i === files.findIndex((x) => x.kind === "manuscript") && (
-                              <span className="ml-1.5 font-medium text-emerald-700">(güncel)</span>
                             )}{" "}
                             · {f.kind === "reviewer_file" && !showReviewerNames ? "Hakem" : name(f.uploaded_by)} · {fmtDate(f.created_at)}
                           </div>
                         </div>
                         {canManage && (
-                          <div className="flex shrink-0 items-center gap-2 print:hidden">
-                            <label
-                              className={`rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset ring-slate-300 ${
-                                busyThis ? "cursor-wait opacity-50" : "cursor-pointer text-slate-700 hover:bg-slate-100"
-                              }`}
-                            >
-                              {busyThis ? "İşleniyor…" : "Değiştir"}
-                              <input
-                                type="file"
-                                disabled={!!fileBusy}
-                                accept={f.kind === "manuscript" ? "application/pdf,.pdf" : undefined}
-                                className="hidden"
-                                onChange={(e) => {
-                                  const next = e.target.files?.[0] ?? null;
-                                  e.target.value = "";
-                                  handleReplaceFile(f, next, fileTag);
-                                }}
-                              />
-                            </label>
-                            <button
-                              type="button"
-                              disabled={!!fileBusy}
-                              onClick={() => handleWithdrawFile(f)}
-                              className="rounded-md px-2.5 py-1 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200 hover:bg-rose-50 disabled:opacity-50"
-                            >
-                              Geri çek
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            disabled={!!fileBusy}
+                            onClick={() => handleWithdrawFile(f)}
+                            className="shrink-0 text-xs text-rose-700 hover:underline disabled:opacity-50 print:hidden"
+                          >
+                            Geri çek
+                          </button>
                         )}
                       </li>
                     );
                   })}
-              </ul>
+                </ul>
+              </div>
             )}
           </Card>
 

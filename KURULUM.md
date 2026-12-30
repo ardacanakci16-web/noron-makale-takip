@@ -2,7 +2,7 @@
 
 ## 0. Mevcut kurulumu güncelleme
 Veritabanı daha önce kurulduysa yalnızca sırasıyla güncellemeleri çalıştır:
-`supabase/002_yazar_ve_eposta.sql`, `supabase/003_revizyonlar.sql`, `supabase/004_liste_ve_kontrol.sql`, `supabase/005_dergi_revizyonu.sql`, `supabase/006_liste_revizyon.sql`, `supabase/007_dergi_revizyon_tam_surec.sql`, `supabase/008_guvenlik_ve_iso9001.sql`, `supabase/009_yazar_dosya_yonetimi.sql`, `supabase/010_editor_kendi_makalesi.sql`.
+`supabase/002_yazar_ve_eposta.sql`, `supabase/003_revizyonlar.sql`, `supabase/004_liste_ve_kontrol.sql`, `supabase/005_dergi_revizyonu.sql`, `supabase/006_liste_revizyon.sql`, `supabase/007_dergi_revizyon_tam_surec.sql`, `supabase/008_guvenlik_ve_iso9001.sql`, `supabase/009_yazar_dosya_yonetimi.sql`, `supabase/010_editor_kendi_makalesi.sql`, `supabase/011_makale_listesi_onay_etiketi.sql`.
 Ardından Yazar Bilgileri ve eski Makale Listesi kayıtları için `supabase/data.local.sql` dosyasını çalıştır
 (örnek biçim: `supabase/data.example.sql`). Bu dosyalar tekrar çalıştırıldığında çift kayıt oluşturmaz.
 

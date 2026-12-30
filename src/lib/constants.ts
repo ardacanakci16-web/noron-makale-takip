@@ -77,15 +77,27 @@ export const UPLOAD_CHECKLIST = [
   { key: "intro_paragraph", label: "Başlık ve alt başlıklardan sonra doğrudan başka bir alt başlık, görsel ya da tablo gelmiyor; önce bir giriş paragrafı var." },
 ] as const;
 
-/** Makale Listesi durumları (eski listedeki biçim) */
-export const PUB_STATUSES: { label: string; tone: Tone }[] = [
-  { label: "Yazım Aşamasında", tone: "gray" },
-  { label: "Yazıldı", tone: "blue" },
-  { label: "Dergiye Gönderildi", tone: "violet" },
-  { label: "Değerlendirmede", tone: "amber" },
-  { label: "Revizyon", tone: "teal" },
-  { label: "Red", tone: "red" },
-  { label: "Kabul", tone: "green" },
+/** Makale Listesi durumları (iç onay aşamaları + dergi aşamaları) */
+export const PUB_STATUSES: { label: string; tone: Tone; stage: "unapproved" | "approved" | "journal" }[] = [
+  { label: "Taslak (Onay Bekliyor)", tone: "gray", stage: "unapproved" },
+  { label: "1. Editör Onayında", tone: "blue", stage: "unapproved" },
+  { label: "2. Editör Onayında", tone: "blue", stage: "unapproved" },
+  { label: "Editör Revizyonunda", tone: "amber", stage: "unapproved" },
+  { label: "Hakem Ataması Bekleniyor", tone: "violet", stage: "unapproved" },
+  { label: "İç Hakem Değerlendirmesinde", tone: "violet", stage: "unapproved" },
+  { label: "İç Hakem Revizyonunda", tone: "amber", stage: "unapproved" },
+  { label: "Yeni Dergi İçin Düzenleniyor", tone: "amber", stage: "unapproved" },
+  { label: "Yazım Aşamasında", tone: "gray", stage: "unapproved" },
+  { label: "Yazıldı", tone: "blue", stage: "unapproved" },
+  { label: "Submit İzni Açık (Onaylandı)", tone: "teal", stage: "approved" },
+  { label: "Submit İzni Süresi Doldu", tone: "red", stage: "approved" },
+  { label: "Gönderim Bildirildi", tone: "teal", stage: "approved" },
+  { label: "Dergiye Gönderildi", tone: "violet", stage: "journal" },
+  { label: "Değerlendirmede", tone: "amber", stage: "journal" },
+  { label: "Revizyon", tone: "teal", stage: "journal" },
+  { label: "Red", tone: "red", stage: "journal" },
+  { label: "Kabul", tone: "green", stage: "journal" },
+  { label: "Arşivlendi", tone: "gray", stage: "journal" },
 ];
 
 export const QUARTILES = ["Q1", "Q2", "Q3", "Q4", "Q1-Q2", "Q2-Q3", "Q3-Q4"];

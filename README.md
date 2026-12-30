@@ -117,6 +117,7 @@ noron-makale-takip/
 │   ├── 008_guvenlik_ve_iso9001.sql      # OWASP güvenlik sertleştirmesi ve ISO 9001 denetim izi / sürümleme
 │   ├── 009_yazar_dosya_yonetimi.sql     # yazar dosya geri çekme ve değiştirme
 │   ├── 010_editor_kendi_makalesi.sql    # 1. ve 2. editörün kendi makalesinde onay verebilmesi
+│   ├── 011_makale_listesi_onay_etiketi.sql # tüm makalelerin Makale Listesi'nde onay etiketleriyle görünmesi
 │   ├── roles.example.sql       # başlangıç rolleri şablonu
 │   └── data.example.sql        # yazar bilgileri / makale listesi şablonu
 ├── KURULUM.md
