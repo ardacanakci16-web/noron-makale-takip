@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { AuthorsEditor, newSlot, slotsToRows, usePeople, type AuthorSlot } from "@/components/AuthorsEditor";
-import { Alert, Button, Card, Field, FileInput, inputCls } from "@/components/ui";
+import { Alert, Button, Card, Field, FileInput, TaggedFileUploader, inputCls, type TaggedFile } from "@/components/ui";
 import { errMsg, sb, uploadArticleFile } from "@/lib/supabase";
 import { JournalFields, emptyJournal, journalError, journalRpcArgs, type Journal } from "@/components/JournalFields";
 import { UploadChecklist, checkedKeys, checklistDone, type Checks } from "@/components/UploadChecklist";
@@ -17,9 +17,11 @@ export default function NewArticlePage() {
   const [abstract, setAbstract] = useState("");
   const [authors, setAuthors] = useState<AuthorSlot[]>(() => [newSlot()]);
   const [pdf, setPdf] = useState<File | null>(null);
+  const [extraFiles, setExtraFiles] = useState<TaggedFile[]>([]);
   const [journal, setJournal] = useState<Journal>(emptyJournal);
   const [checks, setChecks] = useState<Checks>({});
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -38,6 +40,7 @@ export default function NewArticlePage() {
     if (typeof list === "string") return setError(list);
 
     setBusy(true);
+    setProgress("");
     let articleId: string | null = null;
     try {
       const { data, error } = await sb().rpc("create_article", { p_title: title, p_abstract: abstract, p_authors: list });
@@ -45,12 +48,24 @@ export default function NewArticlePage() {
       articleId = data as string;
       const { error: ej } = await sb().rpc("set_article_journal", journalRpcArgs(articleId, journal));
       if (ej) throw ej;
+
+      const totalFiles = 1 + extraFiles.length;
+      setProgress(totalFiles > 1 ? `Dosyalar yükleniyor (1/${totalFiles})…` : "PDF yükleniyor…");
       await uploadArticleFile(articleId, "manuscript", pdf);
+
+      for (let i = 0; i < extraFiles.length; i++) {
+        const item = extraFiles[i];
+        setProgress(`Dosyalar yükleniyor (${i + 2}/${totalFiles})…`);
+        await uploadArticleFile(articleId, "response", item.file, `[${item.label}] ${item.file.name}`);
+      }
+
+      setProgress("Gönderiliyor…");
       const { error: e2 } = await sb().rpc("author_submit", { p_article: articleId, p_note: null, p_checklist: checkedKeys(checks) });
       if (e2) throw e2;
       router.push(`/articles/${articleId}`);
     } catch (e) {
       setBusy(false);
+      setProgress("");
       if (articleId) {
         setError(`Makale taslak olarak oluşturuldu ancak gönderim tamamlanamadı: ${errMsg(e)}. Makale sayfasından tekrar deneyebilirsiniz.`);
         setTimeout(() => router.push(`/articles/${articleId}`), 2500);
@@ -88,9 +103,19 @@ export default function NewArticlePage() {
           <JournalFields value={journal} onChange={setJournal} />
         </Card>
 
-        <Card title="Derlenmiş PDF">
-          <FileInput file={pdf} onChange={setPdf} accept="application/pdf,.pdf" />
-          <p className="mt-2 text-xs text-slate-500">En fazla 50 MB.</p>
+        <Card title="Makale ve ek dosyalar">
+          <div className="space-y-5">
+            <Field asDiv label="Derlenmiş Makale PDF'i *" hint="Dosya başına en fazla 50 MB.">
+              <FileInput file={pdf} onChange={setPdf} accept="application/pdf,.pdf" />
+            </Field>
+            <Field
+              asDiv
+              label="Ek dosyalar (isteğe bağlı — sayı sınırı yok)"
+              hint="Kapak mektubu, şekiller, ek materyal, kaynak dosyalar (LaTeX/Word/ZIP), benzerlik raporu vb. dilediğiniz kadar dosya ekleyebilirsiniz."
+            >
+              <TaggedFileUploader items={extraFiles} setItems={setExtraFiles} />
+            </Field>
+          </div>
         </Card>
 
         <Card title="Gönderim öncesi kontrol listesi">
@@ -98,7 +123,8 @@ export default function NewArticlePage() {
         </Card>
 
         {error && <Alert>{error}</Alert>}
-        <div className="flex justify-end gap-3">
+        <div className="flex items-center justify-end gap-3">
+          {progress && <span className="text-xs font-medium text-indigo-700">{progress}</span>}
           <Button type="button" variant="secondary" onClick={() => router.back()}>
             Vazgeç
           </Button>

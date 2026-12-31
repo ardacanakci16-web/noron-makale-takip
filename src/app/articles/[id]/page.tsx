@@ -40,7 +40,7 @@ function splitCurrentAndArchive(list: ArticleFile[]) {
   const latestByGroup = new Map<string, number>();
   const current: ArticleFile[] = [];
   const archived: ArticleFile[] = [];
-  const BATCH_MS = 2 * 60 * 1000;
+  const BATCH_MS = 10 * 60 * 1000;
 
   for (const f of list) {
     const { tag } = parseFileTag(f.file_name);

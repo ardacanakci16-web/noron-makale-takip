@@ -142,15 +142,13 @@ function AuthorActions({ data, reload }: Props) {
           >
             <FileInput file={pdf} onChange={setPdf} accept="application/pdf,.pdf" />
           </Field>
-          {!isDraft && (
-            <Field
-              asDiv
-              label="Ek revizyon / yanıt dosyaları (isteğe bağlı)"
-              hint="Önce dosya türünü belirleyip ardından dosyayı ekleyin; birden fazla dosya yükleyebilirsiniz."
-            >
-              <TaggedFileUploader items={extraFiles} setItems={setExtraFiles} />
-            </Field>
-          )}
+          <Field
+            asDiv
+            label={isDraft ? "Ek dosyalar (isteğe bağlı — sayı sınırı yok)" : "Ek revizyon / yanıt dosyaları (isteğe bağlı — sayı sınırı yok)"}
+            hint="Önce dosya türünü belirleyip ardından dosyayı ekleyin; dilediğiniz kadar dosya yükleyebilirsiniz."
+          >
+            <TaggedFileUploader items={extraFiles} setItems={setExtraFiles} />
+          </Field>
           {!isDraft && (
             <Field label={s === "journal_revision" ? "Yapılan değişiklikler / 1. Editöre not" : "Yapılan değişiklikler / not"}>
               <textarea className={`${inputCls} min-h-24`} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -884,15 +882,13 @@ function EditArticle({ data, reload }: Props) {
         <Field label="Yeni PDF (isteğe bağlı)" asDiv>
           <FileInput file={pdf} onChange={setPdf} accept="application/pdf,.pdf" />
         </Field>
-        {article.status !== "draft" && (
-          <Field
-            asDiv
-            label="Ek revizyon / yanıt dosyaları (isteğe bağlı)"
-            hint="Önce dosya türünü belirleyip ardından dosyayı ekleyin; birden fazla dosya yükleyebilirsiniz."
-          >
-            <TaggedFileUploader items={extraFiles} setItems={setExtraFiles} />
-          </Field>
-        )}
+        <Field
+          asDiv
+          label="Ek dosyalar (isteğe bağlı — sayı sınırı yok)"
+          hint="Önce dosya türünü belirleyip ardından dosyayı ekleyin; dilediğiniz kadar dosya yükleyebilirsiniz."
+        >
+          <TaggedFileUploader items={extraFiles} setItems={setExtraFiles} />
+        </Field>
         {error && <Alert>{error}</Alert>}
         <div className="flex gap-3">
           <Button

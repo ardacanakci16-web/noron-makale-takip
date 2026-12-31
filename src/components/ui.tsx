@@ -172,13 +172,16 @@ export function MultiFileInput({
 export type TaggedFile = { label: string; file: File };
 
 const REVISION_FILE_CATEGORIES = [
-  "Yanıt Mektubu",
   "Kapak Mektubu",
+  "Yanıt Mektubu",
   "İşaretli Kopya (Tracked Changes)",
   "Revizyon Tablosu",
   "Şekiller / Tablolar",
   "Ek Materyal",
   "Kaynak Dosya (LaTeX / Word / ZIP)",
+  "Benzerlik Raporu",
+  "Etik Kurul / İzin Belgesi",
+  "Ek Dosya",
   "Diğer",
 ] as const;
 
@@ -257,30 +260,33 @@ export function TaggedFileUploader({
       </div>
 
       {items.length > 0 && (
-        <ul className="max-h-44 space-y-1.5 overflow-y-auto border-t border-slate-200 pt-2">
-          {items.map((it, i) => (
-            <li
-              key={`${it.label}-${it.file.name}-${i}`}
-              className="flex min-w-0 items-center justify-between gap-2 rounded-md bg-surface px-2.5 py-1.5 ring-1 ring-inset ring-slate-200"
-            >
-              <div className="min-w-0 flex-1">
-                <span className="mr-1.5 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
-                  {it.label}
-                </span>
-                <span className="truncate align-middle text-xs text-slate-700" title={it.file.name}>
-                  {it.file.name}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="shrink-0 text-xs font-medium text-rose-700 hover:underline"
-                onClick={() => setItems(items.filter((_, j) => j !== i))}
+        <div className="border-t border-slate-200 pt-2">
+          <div className="mb-1.5 text-xs font-medium text-slate-600">{items.length} dosya eklendi</div>
+          <ul className="max-h-52 space-y-1.5 overflow-y-auto">
+            {items.map((it, i) => (
+              <li
+                key={`${it.label}-${it.file.name}-${i}`}
+                className="flex min-w-0 items-center justify-between gap-2 rounded-md bg-surface px-2.5 py-1.5 ring-1 ring-inset ring-slate-200"
               >
-                kaldır
-              </button>
-            </li>
-          ))}
-        </ul>
+                <div className="min-w-0 flex-1">
+                  <span className="mr-1.5 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                    {it.label}
+                  </span>
+                  <span className="truncate align-middle text-xs text-slate-700" title={it.file.name}>
+                    {it.file.name}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="shrink-0 text-xs font-medium text-rose-700 hover:underline"
+                  onClick={() => setItems(items.filter((_, j) => j !== i))}
+                >
+                  kaldır
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
