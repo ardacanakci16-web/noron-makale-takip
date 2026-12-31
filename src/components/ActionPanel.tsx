@@ -313,8 +313,11 @@ function EditorActions(props: Props) {
 
   if ((s === "editor1_review" && primary) || (s === "editor2_review" && secondary))
     out.push(<EditorDecision key="dec" {...props} />);
-  if ((s === "editor2_review" && primary) || (s === "reviewer_assignment" && secondary))
-    out.push(<WithdrawEditorApproval key="withdraw-ed" {...props} />);
+  const canWithdraw =
+    (s === "editor2_review" && primary) ||
+    (["reviewer_assignment", "under_review"].includes(s) && (primary || secondary)) ||
+    (["submit_window", "submit_expired", "submit_declared"].includes(s) && primary);
+  if (canWithdraw) out.push(<WithdrawEditorApproval key="withdraw-ed" {...props} />);
   if (s === "reviewer_assignment") out.push(<AssignReviewers key="assign" {...props} />);
   if (s === "under_review") out.push(<ExtendReview key="ext" {...props} />);
   if (primary && s === "journal_revision_done") out.push(<JournalRevisionApproval key="jrev-ok" {...props} />);
@@ -366,33 +369,76 @@ function EditorDecision({ data, reload }: Props) {
 }
 
 function WithdrawEditorApproval({ data, reload }: Props) {
+  const { has } = useAuth();
   const { article } = data;
+  const s = article.status;
   const { busy, error, run } = useRunner(reload);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
-  const isPrimaryStage = article.status === "editor2_review";
-  const label = isPrimaryStage ? "Birincil Editör onayını geri çek" : "İkincil Editör onayını geri çek";
+
+  const primary = has("primary_editor");
+  const secondary = has("secondary_editor");
+
+  const options: { value: string; label: string }[] = [];
+  if (s === "editor2_review") {
+    options.push(
+      { value: "editor1_review", label: "Birincil Editör onayına geri al" },
+      { value: "editor_revision", label: "Yazara editör revizyonuna gönder" },
+    );
+  } else if (s === "reviewer_assignment") {
+    if (secondary) options.push({ value: "editor2_review", label: "İkincil Editör onayına geri al" });
+    if (primary) options.push({ value: "editor1_review", label: "Birincil Editör onayına geri al" });
+    options.push({ value: "editor_revision", label: "Yazara editör revizyonuna gönder" });
+  } else {
+    options.push(
+      { value: "reviewer_assignment", label: "Hakem atamasına geri al (hakemleri değiştir)" },
+      { value: "editor2_review", label: "İkincil Editör onayına geri al" },
+      { value: "editor1_review", label: "Birincil Editör onayına geri al" },
+      { value: "editor_revision", label: "Yazara editör revizyonuna gönder" },
+    );
+  }
+
+  const [target, setTarget] = useState(options[0]?.value ?? "editor1_review");
+  const activeTarget = options.some((o) => o.value === target) ? target : (options[0]?.value ?? "editor1_review");
+  const title =
+    s === "under_review"
+      ? "Makaleyi hakem değerlendirmesinden geri çek"
+      : ["submit_window", "submit_expired", "submit_declared"].includes(s)
+        ? "Submit aşamasından geri çek"
+        : "Onayı geri çek";
 
   if (!open) {
     return (
       <Button variant="secondary" className="w-full" onClick={() => setOpen(true)}>
-        {label}
+        {title}
       </Button>
     );
   }
 
   return (
-    <Card title={label}>
+    <Card title={title}>
       <div className="space-y-3">
         <p className="text-xs text-slate-600">
-          {isPrimaryStage
-            ? "Makale tekrar Birincil Editör onayına döner; ardından yeniden onaylayabilir veya yazara revizyona gönderebilirsiniz."
-            : "Makale tekrar İkincil Editör onayına döner; ardından yeniden onaylayabilir veya yazara revizyona gönderebilirsiniz."}
+          {["under_review", "submit_window", "submit_expired", "submit_declared"].includes(s)
+            ? "Mevcut hakem atamaları ve süreler temizlenir, makale seçtiğiniz aşamaya geri alınır."
+            : "Makale seçtiğiniz önceki aşamaya geri alınır."}
         </p>
-        <Field label="Not (isteğe bağlı)">
+        <Field label="Hedef aşama">
+          <select className={inputCls} value={activeTarget} onChange={(e) => setTarget(e.target.value)}>
+            {options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label={activeTarget === "editor_revision" ? "Revizyon notu (zorunlu)" : "Not (isteğe bağlı)"}
+          hint={activeTarget === "editor_revision" ? "Yazara iletilecek düzeltme notunu yazın." : undefined}
+        >
           <textarea
             className={`${inputCls} min-h-20`}
-            placeholder="Geri çekme nedeni (isteğe bağlı)..."
+            placeholder="Geri çekme nedeni..."
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
@@ -405,13 +451,20 @@ function WithdrawEditorApproval({ data, reload }: Props) {
             busy={busy === "withdraw"}
             onClick={() =>
               run("withdraw", async () => {
-                await rpc("editor_withdraw_approval", { p_article: article.id, p_note: note || null });
+                if (activeTarget === "editor_revision" && !note.trim()) {
+                  throw new Error("Yazara revizyona göndermek için not zorunludur.");
+                }
+                await rpc("editor_withdraw_approval", {
+                  p_article: article.id,
+                  p_note: note || null,
+                  p_target: activeTarget,
+                });
                 setNote("");
                 setOpen(false);
               })
             }
           >
-            Onayı geri çek
+            Geri çek
           </Button>
           <Button variant="ghost" onClick={() => setOpen(false)}>
             Vazgeç
